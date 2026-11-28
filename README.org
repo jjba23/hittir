@@ -1,0 +1,111 @@
+#+title: whelk-launcher
+#+subtitle: the launcher split out of WheLK
+#+options: toc:nil num:nil
+
+A GTK4 layer-shell launcher for Wayland shells: applications, windows,
+commands, calculators, files, the web, SSH hosts, session actions, clipboard
+history and the focused application's menus, in one searchable card.
+
+This is the launcher split out of [[https://github.com/jjba23/whelk][whelk]].  WheLK remains the host: it owns the
+clipboard service, the global menu, the compositor integration and the shell
+actions.  The overlay, its modes and key map, its data and ranking live here.
+
+* What it does
+
+- One layer-shell card whose surface is the card, not the whole output, so a
+  compositor blur covers only what is drawn.
+- Application entries from XDG directories, with locale-aware names and
+  =NoDisplay=, =Hidden= and =OnlyShowIn= handling.
+- PATH commands, Niri windows, file ranking, SSH hosts, web queries, a
+  calculator and the built-in session menu.
+- Clipboard rows supplied by the host: pin, remove, undo, restore and copy.
+- Menu-item search over the focused application's menu snapshot.
+- Per-mode prefixes, a configurable default mode and a fuzzy ranking that
+  prefers word starts and boundaries.
+- Resizable card, icon and font zoom, keyboard navigation and a click-outside
+  close.
+
+* The host contract
+
+A host supplies clipboard history, the focused application's menus, a
+stylesheet and its theme:
+
+#+begin_src rust
+use std::rc::Rc;
+use whelk_launcher::host::{LauncherHost, MenuSnapshot};
+use whelk_launcher::style::LauncherStyle;
+
+struct Host;
+
+impl LauncherHost for Host {
+    fn css(&self, style: &LauncherStyle, widget_id: &str) -> String {
+        String::new()
+    }
+
+    fn clipboard(&self) -> Option<Rc<dyn whelk_launcher::ClipboardPort>> {
+        None
+    }
+
+    fn menu(&self) -> MenuSnapshot {
+        MenuSnapshot::default()
+    }
+
+    fn activate_menu(&self, _id: usize) {}
+}
+
+let launcher = whelk_launcher::Launcher::new(&application, &style, Rc::new(Host));
+launcher.show(None);
+#+end_src
+
+Without a clipboard or menu service the matching modes still open and show a
+named empty state; nothing else in the launcher depends on them.
+
+* Configuration
+
+=LauncherSettings= carries the four geometry values WheLK's settings file used
+to put on a bar: width, height, icon size and font scale.  =LauncherStyle=
+carries the palette and material the host paints the card with.  Both are plain
+values, so another shell can read them from its own configuration format.
+
+* Build and test
+
+GTK4, =gtk4-layer-shell=, =gdk-pixbuf= and =pkg-config= are needed.
+
+#+begin_src sh
+cargo build
+cargo test
+cargo fmt --check
+#+end_src
+
+The tests cover geometry, the key map, fuzzy ranking, the calculator, desktop
+entries, PATH commands, SSH hosts, Niri windows, file ranking and the session
+menu without a display.  The card itself needs a Wayland session; WheLK is the
+intended host.
+
+* Install
+
+The project is a library.  Its host builds it and installs the host's binary;
+=default.nix=, =guix.scm= and =manifest.scm= provide the standalone Nix and Guix
+packages and the development shell.  WheLK carries a pinned source snapshot
+under =rust/vendor/whelk-launcher=, so a release tarball builds offline without
+a sibling checkout.
+
+The Guix package needs Rust 1.92:
+#+begin_src sh
+guix time-machine --channels=channels.scm -- build -f guix.scm
+#+end_src
+
+* Layout
+
+| Path | What lives there |
+| --- | --- |
+| =src/launcherpanel.rs= | the GTK overlay, modes, selection and actions |
+| =src/launcherdata.rs= | desktop, command, SSH, window and menu data |
+| =src/launcherkeys.rs= | the mode map and prefixes |
+| =src/launcher.rs= | geometry, clamping and surface placement |
+| =src/fuzzy.rs=, =src/calc.rs=, =src/filesearch.rs= | ranking, arithmetic and file matching |
+| =src/host.rs=, =src/style.rs= | the host boundary and the launcher's own values |
+
+* License
+
+MIT.
