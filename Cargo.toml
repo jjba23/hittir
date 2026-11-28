@@ -1,11 +1,11 @@
-# whelk-launcher -- a launcher overlay for GTK4 Wayland shells
+# flit -- a launcher overlay for GTK4 Wayland shells
 #
 # SPDX-License-Identifier: MIT
 # Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 [package]
-name = "whelk-launcher"
-version = "0.1.0"
+name = "flit"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
@@ -13,7 +13,7 @@ description = "A searchable launcher overlay for GTK4 Wayland shells, split out 
 publish = false
 
 [lib]
-name = "whelk_launcher"
+name = "flit"
 path = "src/lib.rs"
 
 [dependencies]

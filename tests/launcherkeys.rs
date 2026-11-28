@@ -1,4 +1,4 @@
-// whelk -- a Wayland shell written in Rust, GTK4 and GNU Guile Scheme
+// flit -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -7,7 +7,7 @@
 //! the built-in prefixes, the override that replaces one, the empty override
 //! that disables one, and the longer-prefix rule.
 
-use whelk_launcher::launcherkeys::LauncherKeys;
+use flit::launcherkeys::LauncherKeys;
 
 #[test]
 fn the_built_in_map_selects_each_mode() {

@@ -1,4 +1,4 @@
-// whelk -- a Wayland shell written in Rust, GTK4 and GNU Guile Scheme
+// flit -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -6,7 +6,7 @@
 //! Searching the whole home directory: which paths a query finds, in what
 //! order, and what the walk is told to skip.
 
-use whelk_launcher::filesearch::{command, ignored, rank, score};
+use flit::filesearch::{command, ignored, rank, score};
 
 #[test]
 fn a_basename_match_beats_a_parent_directory_match() {

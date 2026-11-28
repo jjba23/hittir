@@ -1,4 +1,4 @@
-// whelk -- a Wayland shell written in Rust, GTK4 and GNU Guile Scheme
+// flit -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -7,7 +7,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
-use whelk_launcher::launcherdata::{
+use flit::launcherdata::{
     ItemKind, desktop_dirs, file_items, parse_desktop_entry_in_locale, parse_niri_windows,
     rank_indices, scan_command_dirs, scan_desktop_dirs, session_items,
 };
@@ -261,9 +261,9 @@ fn niri_windows_require_an_id_and_title() {
 #[test]
 fn ranking_puts_word_starts_first_and_keeps_empty_queries() {
     let items = vec![
-        whelk_launcher::launcherdata::LauncherItem::new(ItemKind::App, "Firefox", ""),
-        whelk_launcher::launcherdata::LauncherItem::new(ItemKind::App, "File Manager", ""),
-        whelk_launcher::launcherdata::LauncherItem::new(ItemKind::App, "Terminal", ""),
+        flit::launcherdata::LauncherItem::new(ItemKind::App, "Firefox", ""),
+        flit::launcherdata::LauncherItem::new(ItemKind::App, "File Manager", ""),
+        flit::launcherdata::LauncherItem::new(ItemKind::App, "Terminal", ""),
     ];
 
     assert_eq!(rank_indices(&items, "fire", 10), [0]);

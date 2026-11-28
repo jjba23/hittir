@@ -1,4 +1,4 @@
-// whelk-launcher -- a launcher overlay for GTK4 Wayland shells
+// flit -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -59,7 +59,7 @@ impl LauncherStyle {
 /// The CSS id for a named surface.
 pub fn widget_id(name: &str) -> String {
     let source = if name.is_empty() { "surface" } else { name };
-    let mut id = String::from("whelk-");
+    let mut id = String::from("flit-");
 
     for character in source.chars() {
         id.push(

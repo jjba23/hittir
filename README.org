@@ -1,4 +1,4 @@
-#+title: whelk-launcher
+#+title: Flit
 #+subtitle: the launcher split out of WheLK
 #+options: toc:nil num:nil
 
@@ -32,8 +32,8 @@ stylesheet and its theme:
 
 #+begin_src rust
 use std::rc::Rc;
-use whelk_launcher::host::{LauncherHost, MenuSnapshot};
-use whelk_launcher::style::LauncherStyle;
+use flit::host::{LauncherHost, MenuSnapshot};
+use flit::style::LauncherStyle;
 
 struct Host;
 
@@ -42,7 +42,7 @@ impl LauncherHost for Host {
         String::new()
     }
 
-    fn clipboard(&self) -> Option<Rc<dyn whelk_launcher::ClipboardPort>> {
+    fn clipboard(&self) -> Option<Rc<dyn flit::ClipboardPort>> {
         None
     }
 
@@ -53,7 +53,7 @@ impl LauncherHost for Host {
     fn activate_menu(&self, _id: usize) {}
 }
 
-let launcher = whelk_launcher::Launcher::new(&application, &style, Rc::new(Host));
+let launcher = flit::Launcher::new(&application, &style, Rc::new(Host));
 launcher.show(None);
 #+end_src
 
@@ -87,7 +87,7 @@ intended host.
 The project is a library.  Its host builds it and installs the host's binary;
 =default.nix=, =guix.scm= and =manifest.scm= provide the standalone Nix and Guix
 packages and the development shell.  WheLK carries a pinned source snapshot
-under =rust/vendor/whelk-launcher=, so a release tarball builds offline without
+under =rust/vendor/flit=, so a release tarball builds offline without
 a sibling checkout.
 
 The Guix package needs Rust 1.92:

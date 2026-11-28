@@ -1,4 +1,4 @@
-;; whelk-launcher -- a launcher overlay for GTK4 Wayland shells
+;; flit -- a launcher overlay for GTK4 Wayland shells
 ;;
 ;; SPDX-License-Identifier: MIT
 ;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -17,9 +17,9 @@
 (define %source-dir
   (dirname (current-filename)))
 
-(define-public whelk-launcher
+(define-public flit
   (package
-    (name "whelk-launcher")
+    (name "flit")
     (version "0.1.0")
     (source
      (local-file %source-dir
@@ -42,15 +42,15 @@
            (lambda* (#:key outputs #:allow-other-keys)
              (let ((out (assoc-ref outputs "out")))
                (install-file "README.org"
-                             (string-append out "/share/doc/whelk-launcher"))
+                             (string-append out "/share/doc/flit"))
                (install-file "LICENSE"
-                             (string-append out "/share/licenses/whelk-launcher"))))))))
+                             (string-append out "/share/licenses/flit"))))))))
     (native-inputs (list pkg-config))
     (inputs
      (append
       (cargo-inputs-from-lockfile "Cargo.lock")
       (list gtk gtk4-layer-shell gdk-pixbuf wayland)))
-    (home-page "https://github.com/jjba23/whelk-launcher")
+    (home-page "https://github.com/jjba23/flit")
     (synopsis "GTK4 Wayland launcher overlay")
     (description
      "Whelk-launcher owns the searchable launcher card, its modes and key map,
@@ -59,4 +59,4 @@ geometry.  It is a library: a host supplies clipboard history, the focused
 application's menus and a stylesheet.")
     (license license:expat)))
 
-whelk-launcher
+flit

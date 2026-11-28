@@ -1,4 +1,4 @@
-// whelk-launcher -- a launcher overlay for GTK4 Wayland shells
+// flit -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>

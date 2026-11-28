@@ -1,4 +1,4 @@
-// whelk -- a Wayland shell written in Rust, GTK4 and GNU Guile Scheme
+// flit -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -109,7 +109,7 @@ impl Launcher {
     ) -> Self {
         let window = gtk::ApplicationWindow::builder()
             .application(application)
-            .title("whelk launcher")
+            .title("flit")
             .build();
 
         window.set_widget_name(&style::widget_id("launcher"));
@@ -123,7 +123,7 @@ impl Launcher {
         let brand = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let brand_row = gtk::Box::new(gtk::Orientation::Horizontal, 7);
         let mark = gtk::Label::new(Some("●"));
-        let title = gtk::Label::new(Some("whelk"));
+        let title = gtk::Label::new(Some("flit"));
         let subtitle = gtk::Label::new(Some("launcher"));
         let close = gtk::Button::from_icon_name("window-close-symbolic");
         let mode_label = gtk::Label::new(Some("Applications"));
@@ -143,16 +143,16 @@ impl Launcher {
         let icon_value = gtk::Label::new(None);
         let font_value = gtk::Label::new(None);
 
-        card.add_css_class("whelk-launcher");
-        entry.add_css_class("whelk-launcher-entry");
+        card.add_css_class("flit");
+        entry.add_css_class("flit-entry");
         entry.set_placeholder_text(Some("Search applications, windows, commands…"));
         entry.set_hexpand(true);
-        header.add_css_class("whelk-launcher-header");
-        brand.add_css_class("whelk-launcher-brand");
-        mark.add_css_class("whelk-launcher-mark");
+        header.add_css_class("flit-header");
+        brand.add_css_class("flit-brand");
+        mark.add_css_class("flit-mark");
         mark.add_css_class("whelk-accent");
-        title.add_css_class("whelk-launcher-title");
-        subtitle.add_css_class("whelk-launcher-subtitle");
+        title.add_css_class("flit-title");
+        subtitle.add_css_class("flit-subtitle");
         title.set_xalign(0.0);
         subtitle.set_xalign(0.0);
         brand.set_hexpand(true);
@@ -160,7 +160,7 @@ impl Launcher {
         brand_row.append(&title);
         brand.append(&brand_row);
         brand.append(&subtitle);
-        close.add_css_class("whelk-launcher-close");
+        close.add_css_class("flit-close");
         close.add_css_class("circular");
         close.add_css_class("flat");
         close.set_tooltip_text(Some("Close the launcher (Esc)"));
@@ -168,17 +168,17 @@ impl Launcher {
         header.append(&brand);
         header.append(&close);
 
-        mode_label.add_css_class("whelk-launcher-mode");
+        mode_label.add_css_class("flit-mode");
         mode_label.set_xalign(0.0);
         mode_label.set_halign(gtk::Align::Start);
-        hint.add_css_class("whelk-launcher-hint");
+        hint.add_css_class("flit-hint");
         hint.set_xalign(0.0);
         hint.set_wrap(true);
 
-        footer.add_css_class("whelk-launcher-footer");
-        icon_label.add_css_class("whelk-launcher-zoom-label");
-        font_label.add_css_class("whelk-launcher-zoom-label");
-        grip.add_css_class("whelk-launcher-grip");
+        footer.add_css_class("flit-footer");
+        icon_label.add_css_class("flit-zoom-label");
+        font_label.add_css_class("flit-zoom-label");
+        grip.add_css_class("flit-grip");
         spacer.set_hexpand(true);
         grip.set_tooltip_text(Some("Drag to resize the launcher"));
 
@@ -188,13 +188,13 @@ impl Launcher {
             (&font_minus, "Smaller text"),
             (&font_plus, "Larger text"),
         ] {
-            button.add_css_class("whelk-launcher-zoom");
+            button.add_css_class("flit-zoom");
             button.add_css_class("flat");
             button.set_tooltip_text(Some(tooltip));
         }
 
-        icon_value.add_css_class("whelk-launcher-zoom-value");
-        font_value.add_css_class("whelk-launcher-zoom-value");
+        icon_value.add_css_class("flit-zoom-value");
+        font_value.add_css_class("flit-zoom-value");
         footer.append(&icon_label);
         footer.append(&icon_minus);
         footer.append(&icon_plus);
@@ -207,14 +207,14 @@ impl Launcher {
         footer.append(&grip);
 
         list.set_selection_mode(gtk::SelectionMode::Single);
-        list.add_css_class("whelk-launcher-list");
+        list.add_css_class("flit-list");
         list.set_activate_on_single_click(true);
-        scroller.add_css_class("whelk-launcher-scroller");
+        scroller.add_css_class("flit-scroller");
         scroller.set_child(Some(&list));
         scroller.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
         scroller.set_vexpand(true);
 
-        empty.add_css_class("whelk-launcher-empty");
+        empty.add_css_class("flit-empty");
         empty.set_wrap(true);
         empty.set_halign(gtk::Align::Center);
         empty.set_visible(false);
@@ -470,7 +470,7 @@ impl Launcher {
 
         if layer_shell_available() {
             window.init_layer_shell();
-            window.set_namespace(Some("whelk-rust-launcher"));
+            window.set_namespace(Some("flit"));
             window.set_layer(Layer::Overlay);
             // Top and left only: the surface is the card, so the compositor's
             // blur (a layer rule's `background-effect`) covers the card instead
@@ -1403,7 +1403,7 @@ impl Launcher {
         let css = gtk::CssProvider::new();
 
         css.load_from_string(&format!(
-            "window#{widget_id} .whelk-launcher {{ font-size: {size}; }}\n"
+            "window#{widget_id} .flit {{ font-size: {size}; }}\n"
         ));
 
         let mut state = self.inner.borrow_mut();
@@ -1570,13 +1570,13 @@ fn build_row(item: &LauncherItem, icon_size: i32) -> gtk::ListBoxRow {
         }
     };
 
-    content.add_css_class("whelk-launcher-row");
+    content.add_css_class("flit-row");
     name.set_xalign(0.0);
     detail.set_xalign(0.0);
     name.set_ellipsize(gtk::pango::EllipsizeMode::End);
     detail.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-    name.add_css_class("whelk-launcher-name");
-    detail.add_css_class("whelk-launcher-detail");
+    name.add_css_class("flit-name");
+    detail.add_css_class("flit-detail");
     text.append(&name);
     text.append(&detail);
     text.set_hexpand(true);
@@ -1585,7 +1585,7 @@ fn build_row(item: &LauncherItem, icon_size: i32) -> gtk::ListBoxRow {
 
     let icon_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
-    icon_box.add_css_class("whelk-launcher-icon");
+    icon_box.add_css_class("flit-icon");
     icon_box.set_valign(gtk::Align::Center);
     icon_box.append(&icon);
     content.append(&icon_box);
@@ -1623,44 +1623,44 @@ const BASE_CSS: &str = "
     .whelk-surface {
         background-color: transparent;
     }
-    .whelk-launcher {
+    .flit {
         padding: 16px 18px 14px 18px;
         border-radius: 16px;
         background-image: linear-gradient(to bottom, alpha(white, 0.06),
                                           alpha(white, 0) 92px);
     }
-    .whelk-launcher-header {
+    .flit-header {
         padding: 0 2px 4px 2px;
     }
-    .whelk-launcher-brand {
+    .flit-brand {
         padding-top: 1px;
     }
-    .whelk-launcher-mark {
+    .flit-mark {
         font-size: 0.82em;
         padding-top: 2px;
     }
-    .whelk-launcher-title {
+    .flit-title {
         font-size: 1.1em;
         font-weight: 800;
         letter-spacing: -0.02em;
     }
-    .whelk-launcher-subtitle {
+    .flit-subtitle {
         opacity: 0.48;
         font-size: 0.78em;
         letter-spacing: 0.08em;
     }
-    .whelk-launcher-close {
+    .flit-close {
         min-width: 30px;
         min-height: 30px;
         padding: 4px;
         border-radius: 999px;
         opacity: 0.62;
     }
-    .whelk-launcher-close:hover {
+    .flit-close:hover {
         opacity: 1;
         background-color: alpha(currentColor, 0.12);
     }
-    .whelk-launcher-entry {
+    .flit-entry {
         font-size: 1.18em;
         min-height: 44px;
         padding: 0 12px;
@@ -1668,90 +1668,90 @@ const BASE_CSS: &str = "
         border: 1px solid alpha(currentColor, 0.14);
         background-color: alpha(black, 0.20);
     }
-    .whelk-launcher-entry:focus {
+    .flit-entry:focus {
         border-color: alpha(currentColor, 0.42);
         box-shadow: 0 0 0 3px alpha(currentColor, 0.08);
     }
-    .whelk-launcher-mode {
+    .flit-mode {
         opacity: 0.58;
         font-size: 0.78em;
         letter-spacing: 0.02em;
         padding: 1px 3px;
     }
-    .whelk-launcher-hint {
+    .flit-hint {
         opacity: 0.42;
         font-size: 0.78em;
         padding: 2px 2px 0 2px;
     }
-    .whelk-launcher-footer {
+    .flit-footer {
         padding: 2px 2px 0 2px;
     }
-    .whelk-launcher-zoom-label {
+    .flit-zoom-label {
         opacity: 0.48;
         font-size: 0.78em;
     }
-    .whelk-launcher-zoom-value {
+    .flit-zoom-value {
         opacity: 0.62;
         font-size: 0.78em;
         min-width: 42px;
     }
-    .whelk-launcher-zoom {
+    .flit-zoom {
         min-width: 26px;
         min-height: 26px;
         padding: 2px 7px;
         border-radius: 8px;
         opacity: 0.72;
     }
-    .whelk-launcher-zoom:hover {
+    .flit-zoom:hover {
         opacity: 1;
         background-color: alpha(currentColor, 0.10);
     }
-    .whelk-launcher-grip {
+    .flit-grip {
         opacity: 0.36;
         padding: 0 2px 0 6px;
         font-size: 0.95em;
     }
-    .whelk-launcher-scroller {
+    .flit-scroller {
         background-color: alpha(black, 0.13);
         border: 1px solid alpha(currentColor, 0.08);
         border-radius: 12px;
         padding: 4px;
     }
-    .whelk-launcher-list {
+    .flit-list {
         background: transparent;
         padding: 2px;
     }
-    .whelk-launcher-list row {
+    .flit-list row {
         padding: 0;
         background: transparent;
     }
-    .whelk-launcher-row {
+    .flit-row {
         padding: 8px 10px;
         border-radius: 9px;
     }
-    .whelk-launcher-list row:hover .whelk-launcher-row {
+    .flit-list row:hover .flit-row {
         background: alpha(currentColor, 0.07);
     }
-    .whelk-launcher-list row:selected .whelk-launcher-row {
+    .flit-list row:selected .flit-row {
         background: alpha(currentColor, 0.15);
         box-shadow: inset 2px 0 alpha(currentColor, 0.85);
     }
-    .whelk-launcher-icon {
+    .flit-icon {
         min-width: 28px;
         min-height: 28px;
         padding: 4px;
         border-radius: 8px;
         background-color: alpha(currentColor, 0.08);
     }
-    .whelk-launcher-empty {
+    .flit-empty {
         padding: 54px 24px;
         opacity: 0.52;
         font-size: 0.95em;
     }
-    .whelk-launcher-name {
+    .flit-name {
         font-weight: 600;
     }
-    .whelk-launcher-detail {
+    .flit-detail {
         opacity: 0.55;
         font-size: 0.85em;
     }
