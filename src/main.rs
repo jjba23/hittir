@@ -5,76 +5,96 @@
 
 //! The `flit` program.
 //!
-//! The shell starts this program with its control socket and a snapshot of the
-//! settings, then drives it over the bus (`docs/ipc.org` in the shell's tree).
-//! Nothing is linked: the overlay is built from the snapshot, the clipboard
-//! rows and the focused application's menus are asked for by method name, and a
-//! command or a `quit` arrives as an event.
+//! There is no shell behind this launcher any more.  The program reads its own
+//! settings -- its Scheme file, or a snapshot a shell wrote before it was
+//! deleted -- draws its own card, asks `cliphist` for clipboard history
+//! ([`flit::cliphist`]) and runs the programs its actions name itself
+//! ([`flit::actions`]).  Nothing of it talks to a control socket: there is no
+//! bus, no reconnection, and no event loop kept alive for one.
 //!
-//! With no `--mode`, `--menu` or `--session-menu` the overlay stays hidden and
-//! the process stays resident: the launcher is started on first use and must be
-//! there when the shell sends the command that opens it.
+//! It is started per use -- `flit --mode app`, `flit --menu ...` -- or
+//! resident.  A per-use process quits when its card is dismissed; a resident
+//! one stays hidden, picks up a save to its settings file, and waits to be
+//! asked.  Both exit cleanly on `SIGTERM`.
+//!
+//! The focused application's menu snapshot is the one thing without a producer:
+//! the shell used to serve it and there is no shell, so [`Host::menu`] answers
+//! an empty snapshot and menu-item mode shows its named empty state.
 
-use std::any::Any;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
+use std::thread;
 
 use gtk::prelude::*;
 use gtk4 as gtk;
 
 use flit::Launcher;
-use flit::client::{self, Client, Event};
+use flit::actions;
+use flit::cliphist::Cliphist;
 use flit::document::{self, LauncherDocument};
-use flit::host::{
-    ClipboardPort, ClipboardRow, ClipboardStatus, LauncherHost, MenuRow, MenuSnapshot,
-};
-use flit::json::Json;
+use flit::host::{ClipboardPort, LauncherHost, MenuSnapshot};
 use flit::settings::{self, Settings};
 use flit::style::LauncherStyle;
 
-/// The application id.  Flit runs beside the shell rather than as part of it, so
-/// the id names this program and not the shell.
+/// The application id.  Flit runs beside the session rather than as part of a
+/// shell, so the id names this program and not a shell.
 const APPLICATION_ID: &str = "org.whelk.Flit";
 
 const USAGE: &str = "\
 Usage: flit [OPTIONS]
 
-  --bus SOCKET       the shell's control socket
-                     (default: $WHELK_RUNTIME_DIR/bus.sock, or
-                     $XDG_RUNTIME_DIR/whelk/bus.sock)
-  --settings FILE    the launcher snapshot the shell wrote (launcher.json)
+  --config FILE      the launcher's own Scheme settings
+                     (default: $XDG_CONFIG_HOME/flit/settings.scm)
+  --settings FILE    a snapshot a shell wrote (launcher.json); when it exists
+                     it wins over the settings file
                      (default: $WHELK_RUNTIME_DIR/launcher.json, or
-                     $XDG_RUNTIME_DIR/whelk/launcher.json)
-  --config FILE      the launcher's own Scheme settings, read when the snapshot
-                     is absent (default: $XDG_CONFIG_HOME/flit/settings.scm)
+                     $XDG_RUNTIME_DIR/flit/launcher.json)
   --mode MODE        open the overlay in MODE at startup
   --menu COMMAND     open the menu rows COMMAND lists
   --session-menu     open the built-in session menu
+  --launcher, -l     open the overlay in its default mode
+  --lock             start a lock screen (hasp --lock)
+  --open-settings    open flit's settings file in $EDITOR, else xdg-open
+  --notifications, -n
+                     ask chime to open or close the notification centre
+  --night-light      ask dusk to flip its night light
   --print-style      print the settings this launcher resolved and exit,
                      without needing a display
   --version          print the version and exit
   --help             print this help and exit
 
-With no --mode, --menu or --session-menu the overlay stays hidden until the
-shell sends the `launcher`, `menu`, `session-menu` or `clipboard` command over
-the bus, and the process exits when the shell sends `quit`.
+The settings come from the first source that exists: the --settings snapshot,
+else the --config Scheme file, else the built-in defaults.
 
-A launcher can be started by a shell, which writes it a snapshot, or by the
-session, which writes nothing: `--config` names a Scheme file that this program
-evaluates itself.  When the snapshot is absent the configuration is read; when
-neither exists the launcher draws its own defaults.  A save to the configuration
-is picked up while the program stays resident.
+With no --mode, --menu, --session-menu or --launcher the overlay stays hidden
+and the process stays resident: it reloads its settings when the file is saved
+and exits on SIGTERM.  With one of them it is started for that use and quits
+when the card is dismissed.
+
+Clipboard history is cliphist's and the clipboard is wl-clipboard's: nothing
+here needs cliphist, and without it clipboard mode says so.  The lock screen,
+the notifications and the night light are separate programs, started by name
+and never linked.
 ";
 
 thread_local! {
-    /// What an event from the shell needs to touch: the application to quit, the
-    /// snapshot path to re-read, and the host to hand the new stylesheet to.
+    /// What the settings watch needs to touch: the host to hand the new
+    /// stylesheet to, and the paths to read again.
     static RUNTIME: RefCell<Option<Rc<Runtime>>> = const { RefCell::new(None) };
 }
 
+/// Whether the GTK main loop is running.  A signal that arrives before it starts
+/// -- in the middle of `--print-style`, say -- has no loop to ask to quit, and
+/// ends the process directly instead of being swallowed.
+static LOOP_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn main() -> ExitCode {
+    // First, before anything creates a thread: the mask is inherited, so this
+    // has to be the main thread's first act.
+    watch_signals();
+
     let arguments: Vec<String> = std::env::args().skip(1).collect();
 
     match Options::parse(&arguments) {
@@ -88,6 +108,7 @@ fn main() -> ExitCode {
 
             ExitCode::SUCCESS
         }
+        Ok(Startup::Action(verb, options)) => action(verb, &options),
         Ok(Startup::Run(options)) => run(options),
         Ok(Startup::PrintStyle(options)) => match print_style(&options) {
             Ok(()) => ExitCode::SUCCESS,
@@ -100,6 +121,28 @@ fn main() -> ExitCode {
         Err(message) => {
             eprintln!("flit: {message}");
             eprint!("{USAGE}");
+
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// The verbs that used to be a message to the shell, now one program each.
+///
+/// None of them needs a display, Guile or a settings file: a lock screen asked
+/// for by a keybinding must not wait for the launcher to start drawing.
+fn action(verb: Verb, options: &Options) -> ExitCode {
+    let result = match verb {
+        Verb::Lock => actions::lock(),
+        Verb::Settings => actions::open_settings(&options.config),
+        Verb::Notifications => actions::notifications(),
+        Verb::NightLight => actions::night_light(),
+    };
+
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("flit: {message}");
 
             ExitCode::FAILURE
         }
@@ -122,11 +165,10 @@ fn run(options: Options) -> ExitCode {
     };
     let application = gtk::Application::builder()
         .application_id(APPLICATION_ID)
-        // The shell starts one launcher per session and drives it over the bus.
-        // GApplication's usual "hand this invocation to the instance that is
-        // already running" would drop the `--mode` a second start was made for,
-        // so every process draws its own overlay and the shell's role check
-        // decides which one it talks to.
+        // A launcher started per use must draw its own card: GApplication's
+        // usual "hand this invocation to the instance that is already running"
+        // would drop the `--mode` a second start was made for, and would need a
+        // socket this program no longer has.
         .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
     let startup = options.clone();
@@ -136,42 +178,92 @@ fn run(options: Options) -> ExitCode {
         start(application, startup.clone(), activation.clone())
     });
 
-    // Hiding the overlay is not the end of the program, and GTK would end it
-    // with the last window: the application is held until the shell says
-    // `quit`, and the launcher is then a process asleep in the main loop.
-    let _hold = application.hold();
+    // A resident launcher has no card on screen to keep it alive, so the
+    // application is held until a signal ends it.  One started for a mode is
+    // held by its card, and quits when that card is dismissed.
+    let _hold = (!options.resident()).then(|| application.hold());
     // The process name only: our own options are parsed above, and handing them
     // to GApplication would make it refuse them.
     let program = std::env::args().next().unwrap_or_else(|| "flit".to_owned());
+
+    LOOP_RUNNING.store(true, std::sync::atomic::Ordering::SeqCst);
+
     let code = application.run_with_args(&[program]);
+
+    LOOP_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
 
     ExitCode::from(code.get())
 }
 
-/// Build the overlay from the settings this launcher resolves and start
-/// listening to the shell.
+/// Exit cleanly on `SIGTERM` and `SIGINT`.
+///
+/// A launcher started per use is killed by whatever started it, and one that
+/// died inside a signal handler would leave its layer surface behind; this asks
+/// the main loop to quit instead, which destroys the card and returns from
+/// [`run`].  The signals are blocked in the main thread as the first thing the
+/// process does, so every thread it later creates inherits the mask and only the
+/// one below receives them.
+///
+/// The application is looked up inside the queued callback rather than captured:
+/// a `gtk::Application` is not `Send`, and the default application is the one
+/// this process created.  A run with no main loop at all -- `--print-style` in
+/// the middle of a signal -- exits with success rather than swallowing the
+/// signal.
+fn watch_signals() {
+    let context = gtk::glib::MainContext::default();
+    // SAFETY: `sigemptyset` and `sigaddset` write the set they are given and
+    // nothing else, and `sigwait` writes the `c_int` it is given.  Both are
+    // called with valid pointers, and the mask is set before any thread that
+    // could want a different one is created.
+    let set = unsafe {
+        let mut set: libc::sigset_t = std::mem::zeroed();
+
+        libc::sigemptyset(&mut set);
+        libc::sigaddset(&mut set, libc::SIGTERM);
+        libc::sigaddset(&mut set, libc::SIGINT);
+        libc::pthread_sigmask(libc::SIG_BLOCK, &set, std::ptr::null_mut());
+
+        set
+    };
+
+    thread::spawn(move || {
+        let mut signal: libc::c_int = 0;
+
+        // SAFETY: the set is the one blocked above; the call blocks until one
+        // of its signals arrives and writes it to `signal`.
+        if unsafe { libc::sigwait(&set, &mut signal) } != 0 {
+            return;
+        }
+
+        if !LOOP_RUNNING.load(std::sync::atomic::Ordering::SeqCst) {
+            std::process::exit(0);
+        }
+
+        context.invoke(|| {
+            if let Some(application) = gtk::gio::Application::default() {
+                application.quit();
+            }
+        });
+    });
+}
+
+/// Build the overlay from the settings this launcher resolves.
 fn start(application: &gtk::Application, options: Options, guile: Option<Rc<Settings>>) {
     let source = match source(&options.settings, &options.config, guile.as_deref()) {
         Ok(source) => source,
         Err(message) => {
             // A snapshot or a settings file that cannot be read is reported and
-            // drawn around: the shell writes a new one on its next reload and
-            // announces it with `config-changed`, and a settings file is
-            // re-read when it is saved.  Exiting here would leave the user with
-            // no launcher for a file that is about to be replaced.
+            // drawn around: a settings file is re-read when it is saved, and a
+            // shell that is still installed writes a new snapshot on its next
+            // reload.  Exiting here would leave the user with no launcher for a
+            // file that is about to be replaced.
             eprintln!("flit: {message}; the launcher draws its defaults");
 
             Source::defaults()
         }
     };
 
-    let context = gtk::glib::MainContext::default();
-    let bus = Client::connect(&options.bus, client::ROLE_LAUNCHER, move |event| {
-        // The read thread does not touch widgets: the event is queued on the
-        // main loop, which is where everything here is built and painted.
-        context.invoke(move || dispatch(event));
-    });
-    let host = ShellHost::new(bus, &source.document.host_css);
+    let host = Host::new(&source.document.host_css);
     let launcher = Launcher::new(application, &source.document.style, host.clone());
 
     if let Some(mode) = source.default_mode.as_deref() {
@@ -181,7 +273,6 @@ fn start(application: &gtk::Application, options: Options, guile: Option<Rc<Sett
     Launcher::install(Some(launcher.clone()));
 
     let runtime = Rc::new(Runtime {
-        application: application.clone(),
         host,
         settings: options.settings.clone(),
         config: options.config.clone(),
@@ -194,14 +285,25 @@ fn start(application: &gtk::Application, options: Options, guile: Option<Rc<Sett
     });
     runtime.watch_config();
 
+    // Started for one use: the card is the whole of the reason this process
+    // exists, so closing it ends the process.  A resident launcher keeps its
+    // card and waits for the next request.
+    if options.per_use() {
+        let application = application.clone();
+
+        launcher.set_on_hide(move || application.quit());
+    }
+
     // The startup argument wins: a program started for `--menu "foo"` is being
-    // asked to open that menu, not to wait for the same request on the bus.
+    // asked to open that menu, not to wait for a request it will never get.
     if let Some(command) = options.menu.as_deref() {
         launcher.show_menu(command);
     } else if options.session_menu {
         launcher.show_session_menu();
     } else if let Some(mode) = options.mode.as_deref() {
         launcher.show(Some(mode));
+    } else if options.launcher {
+        launcher.show(None);
     }
 }
 
@@ -224,12 +326,13 @@ impl Source {
     }
 }
 
-/// Where this launcher's settings come from: the shell's snapshot when the file
-/// exists, the launcher's own Scheme otherwise, and the built-in defaults when
-/// neither does.
+/// Where this launcher's settings come from: a snapshot when the file exists,
+/// the launcher's own Scheme otherwise, and the built-in defaults when neither
+/// does.
 ///
-/// A snapshot always wins, because a shell that wrote one evaluated the same
-/// file and applied the user's overrides to it.
+/// A snapshot wins, because a shell that wrote one evaluated the same file and
+/// applied the user's overrides to it.  `--settings` is still accepted for that
+/// reason: a snapshot is a settings source, not a shell protocol.
 fn source(
     settings_path: &Path,
     config_path: &Path,
@@ -313,17 +416,16 @@ fn optional(value: &Option<String>) -> &str {
     value.as_deref().unwrap_or("-")
 }
 
-/// What the shell can make this program do, once it is drawing.
+/// What the settings watch needs, once the launcher is drawing.
 struct Runtime {
-    application: gtk::Application,
-    host: Rc<ShellHost>,
+    host: Rc<Host>,
     settings: PathBuf,
     config: PathBuf,
     /// The Guile runtime, created once on the main thread.  `None` when Guile
     /// could not start; the launcher then draws a snapshot or its defaults.
     guile: Option<Rc<Settings>>,
-    /// The settings file's own watch, so a session-started launcher picks up a
-    /// save without a shell to tell it.  Dropping the monitor stops the watch.
+    /// The settings file's own watch, so a resident launcher picks up a save
+    /// without being told.  Dropping the monitor stops the watch.
     watch: RefCell<Option<(gtk::gio::FileMonitor, gtk::glib::SignalHandlerId)>>,
 }
 
@@ -384,77 +486,29 @@ impl Runtime {
             Err(message) => eprintln!("flit: {message}; the launcher keeps what it has"),
         }
     }
-
-    fn handle(&self, event: Event) {
-        match event.name.as_str() {
-            // A reconnect is this client's own news, and it means the shell may
-            // have restarted with a snapshot generation nobody has seen.
-            client::CONNECTED | "config-changed" => self.reload(),
-            "command" => self.command(&event.data),
-            // The shell owns the clipboard and currently sends no such event;
-            // when it does, this is where the launcher's rows are told.
-            "clipboard-changed" => self.host.clipboard_changed(),
-            "quit" => self.application.quit(),
-            _ => {}
-        }
-    }
-
-    /// The shell's own verbs, as far as a launcher has anything to do with them.
-    fn command(&self, data: &Json) {
-        let name = data.get_str("name").unwrap_or_default();
-        let argument = data.get_str("argument").filter(|value| !value.is_empty());
-        let Some(launcher) = Launcher::current() else {
-            return;
-        };
-
-        match name {
-            "launcher" => launcher.show(argument),
-            "menu" => match argument {
-                Some(command) => launcher.show_menu(command),
-                // No command named: show menu mode as it stands, which is its
-                // named empty state until the shell serves the snapshot.
-                None => launcher.show(Some("menu")),
-            },
-            "session-menu" => launcher.show_session_menu(),
-            "clipboard" => launcher.show(Some("clipboard")),
-            // Every other verb belongs to the shell or to another surface; this
-            // program has nothing to draw for it and says nothing.
-            _ => {}
-        }
-    }
 }
 
-/// Hand an event to the main loop's copy of the runtime.
-fn dispatch(event: Event) {
-    let runtime = RUNTIME.with(|slot| slot.borrow().clone());
-
-    if let Some(runtime) = runtime {
-        runtime.handle(event);
-    }
-}
-
-/// The host: everything the launcher cannot own, answered by the shell.
-struct ShellHost {
+/// The host: what the launcher cannot own, answered here.
+///
+/// The stylesheet and the clipboard history are this program's own now.  The
+/// menus are not: the focused application's menu tree was a shell's, served
+/// over the control bus, and with the bus gone there is no producer -- so the
+/// snapshot is empty, the launcher paints its named empty state for menu mode,
+/// and `activate_menu` has nothing to activate.
+struct Host {
     state: Rc<HostState>,
 }
 
 struct HostState {
-    bus: Client,
-    /// The stylesheet the snapshot carried, replaced when a new one arrives.
+    /// The stylesheet the settings carried, replaced when a new one arrives.
     css: RefCell<String>,
-    /// The launcher's clipboard subscriptions.  The shell sends no
-    /// `clipboard-changed` yet, so the list is usually empty; keeping it costs
-    /// nothing and is the whole of the contract for when it starts to.
-    watchers: RefCell<Vec<Rc<dyn Fn()>>>,
 }
 
-impl ShellHost {
-    fn new(bus: Client, host_css: &str) -> Rc<Self> {
+impl Host {
+    fn new(host_css: &str) -> Rc<Self> {
         Rc::new(Self {
             state: Rc::new(HostState {
-                bus,
                 css: RefCell::new(host_css.to_owned()),
-                watchers: RefCell::new(Vec::new()),
             }),
         })
     }
@@ -462,236 +516,79 @@ impl ShellHost {
     fn set_css(&self, css: String) {
         *self.state.css.borrow_mut() = css;
     }
-
-    fn clipboard_changed(&self) {
-        let watchers: Vec<Rc<dyn Fn()>> = self.state.watchers.borrow().clone();
-
-        for watcher in watchers {
-            watcher();
-        }
-    }
 }
 
-impl LauncherHost for ShellHost {
+impl LauncherHost for Host {
     fn css(&self, _style: &LauncherStyle, _widget_id: &str) -> String {
-        // The shell generated this stylesheet from the palette, the blur and the
-        // layer rule it owns.  Computing it again here would let two programs
-        // disagree about one card.
+        // The stylesheet is generated from the settings this program read --
+        // the palette, the blur and the layer rule are all in one process now --
+        // and it travels here so the card is repainted from one string.
         self.state.css.borrow().clone()
     }
 
     fn clipboard(&self) -> Option<Rc<dyn ClipboardPort>> {
-        Some(Rc::new(BusClipboard {
-            state: Rc::clone(&self.state),
-        }))
+        // Always a service: whether `cliphist` and `wl-copy` are installed is
+        // the port's own status, and an absent pair is a named empty state
+        // rather than no service at all.
+        Some(Cliphist::new())
     }
 
     fn menu(&self) -> MenuSnapshot {
-        // The shell answers this from its own main loop, so the reply is as
-        // cheap as a round trip; an error is the launcher's named empty state.
-        match self.state.bus.request("menu.snapshot", empty_params()) {
-            Ok(result) => decode_menu(&result),
-            Err(_) => MenuSnapshot::default(),
-        }
+        MenuSnapshot::default()
     }
 
-    fn activate_menu(&self, id: usize) {
-        let params = Json::object_of(vec![("id", Json::from(id))]);
-
-        self.state.bus.perform("menu.activate", params);
-    }
-}
-
-/// The clipboard history the shell owns, seen through the bus.
-struct BusClipboard {
-    state: Rc<HostState>,
-}
-
-impl ClipboardPort for BusClipboard {
-    fn rows(&self) -> Vec<ClipboardRow> {
-        match self.state.bus.request("clipboard.rows", empty_params()) {
-            Ok(result) => decode_rows(&result),
-            Err(_) => Vec::new(),
-        }
-    }
-
-    fn status(&self) -> ClipboardStatus {
-        match self.state.bus.request("clipboard.status", empty_params()) {
-            Ok(result) => {
-                if result.get_bool("paused", false) {
-                    ClipboardStatus::Paused
-                } else {
-                    ClipboardStatus::Ready
-                }
-            }
-            // No bus, or a shell without the service: the launcher has a name
-            // for that state, and it is not a panic.
-            Err(_) => ClipboardStatus::Unavailable,
-        }
-    }
-
-    fn copy(&self, text: &str) -> bool {
-        self.state.bus.perform(
-            "clipboard.copy",
-            Json::object_of(vec![("text", Json::from(text))]),
-        )
-    }
-
-    fn restore(&self, id: &str) -> bool {
-        self.row_call("clipboard.restore", id)
-    }
-
-    fn toggle_pin(&self, id: &str) -> bool {
-        self.row_call("clipboard.pin", id)
-    }
-
-    fn remove(&self, id: &str) -> bool {
-        self.row_call("clipboard.remove", id)
-    }
-
-    fn undo_remove(&self) -> bool {
-        self.state.bus.perform("clipboard.undo", empty_params())
-    }
-
-    fn watch(&self, callback: Rc<dyn Fn()>) -> Box<dyn Any> {
-        self.state.watchers.borrow_mut().push(Rc::clone(&callback));
-
-        // The launcher keeps this alive and drops it to unsubscribe, so the
-        // subscription is a value with a destructor rather than a bare unit.
-        Box::new(Subscription {
-            state: Rc::clone(&self.state),
-            callback,
-        })
-    }
-}
-
-impl BusClipboard {
-    /// The four clipboard methods that name one row.
-    fn row_call(&self, method: &str, id: &str) -> bool {
-        let params = Json::object_of(vec![("id", Json::from(id))]);
-
-        self.state.bus.perform(method, params)
-    }
-}
-
-/// A live clipboard subscription: dropping it removes the callback.
-struct Subscription {
-    state: Rc<HostState>,
-    callback: Rc<dyn Fn()>,
-}
-
-impl Drop for Subscription {
-    fn drop(&mut self) {
-        self.state
-            .watchers
-            .borrow_mut()
-            .retain(|watcher| !Rc::ptr_eq(watcher, &self.callback));
-    }
-}
-
-/// The empty `params` object: the protocol requires an object when the key is
-/// present, and a method without arguments still takes one.
-fn empty_params() -> Json {
-    Json::Object(Vec::new())
-}
-
-/// `{app_name, rows:[{id,label,path,accel}]}`, as the shell answers
-/// `menu.snapshot`.
-fn decode_menu(value: &Json) -> MenuSnapshot {
-    let app_name = value.get_str("app_name").unwrap_or_default().to_owned();
-    let rows = value
-        .get("rows")
-        .and_then(Json::array)
-        .map(|rows| rows.iter().filter_map(decode_menu_row).collect())
-        .unwrap_or_default();
-
-    MenuSnapshot { app_name, rows }
-}
-
-fn decode_menu_row(value: &Json) -> Option<MenuRow> {
-    Some(MenuRow {
-        id: index(value.get("id"))?,
-        label: value.get_str("label").unwrap_or_default().to_owned(),
-        path: value.get_str("path").unwrap_or_default().to_owned(),
-        accel: value.get_str("accel").map(str::to_owned),
-    })
-}
-
-/// `{rows:[{id,label,detail,pinned}]}`, as the shell answers `clipboard.rows`.
-/// The rows carry text only: a preview is not on the bus yet, so a row paints
-/// its label like every other one.
-fn decode_rows(value: &Json) -> Vec<ClipboardRow> {
-    value
-        .get("rows")
-        .and_then(Json::array)
-        .map(|rows| rows.iter().filter_map(decode_row).collect())
-        .unwrap_or_default()
-}
-
-fn decode_row(value: &Json) -> Option<ClipboardRow> {
-    Some(ClipboardRow {
-        id: value.get_str("id")?.to_owned(),
-        label: value.get_str("label").unwrap_or_default().to_owned(),
-        detail: value.get_str("detail").unwrap_or_default().to_owned(),
-        preview: None,
-        pinned: value.get_bool("pinned", false),
-    })
-}
-
-/// A JSON number as an index: a whole, non-negative one, or nothing.
-fn index(value: Option<&Json>) -> Option<usize> {
-    let number = value.and_then(Json::as_f64)?;
-
-    if number.is_finite() && number >= 0.0 && number.fract() == 0.0 {
-        Some(number as usize)
-    } else {
-        None
-    }
+    fn activate_menu(&self, _id: usize) {}
 }
 
 /// One invocation of the program.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Options {
-    bus: PathBuf,
     settings: PathBuf,
     config: PathBuf,
     mode: Option<String>,
     menu: Option<String>,
     session_menu: bool,
-}
-
-/// What the command line asked for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Startup {
-    Run(Options),
-    /// Print the settings this launcher resolves and exit, without a display.
-    PrintStyle(Options),
-    Help,
-    Version,
+    /// `--launcher`: open the overlay in its default mode.
+    launcher: bool,
 }
 
 impl Options {
+    /// Whether this process exists for one card only: started for a mode, a
+    /// menu or the launcher itself, it quits when that card is dismissed.
+    fn per_use(&self) -> bool {
+        self.mode.is_some() || self.menu.is_some() || self.session_menu || self.launcher
+    }
+
+    fn resident(&self) -> bool {
+        !self.per_use()
+    }
+
     fn parse(arguments: &[String]) -> Result<Startup, String> {
         let runtime = runtime_directory();
-        let mut bus = None;
         let mut snapshot = None;
         let mut scheme = None;
         let mut mode = None;
         let mut menu = None;
         let mut session_menu = false;
+        let mut launcher = false;
         let mut print_style = false;
+        let mut verb: Option<Verb> = None;
         let mut index = 0;
 
         while let Some(argument) = arguments.get(index) {
             index += 1;
 
             match argument.as_str() {
-                "--bus" => bus = Some(value(arguments, &mut index, "--bus")?),
                 "--settings" => snapshot = Some(value(arguments, &mut index, "--settings")?),
                 "--config" => scheme = Some(value(arguments, &mut index, "--config")?),
                 "--mode" => mode = Some(value(arguments, &mut index, "--mode")?),
                 "--menu" => menu = Some(value(arguments, &mut index, "--menu")?),
                 "--session-menu" => session_menu = true,
+                "--launcher" | "-l" => launcher = true,
+                "--lock" => choose(&mut verb, Verb::Lock, argument)?,
+                "--open-settings" => choose(&mut verb, Verb::Settings, argument)?,
+                "--notifications" | "-n" => choose(&mut verb, Verb::Notifications, argument)?,
+                "--night-light" => choose(&mut verb, Verb::NightLight, argument)?,
                 "--print-style" => print_style = true,
                 "--version" | "-V" => return Ok(Startup::Version),
                 "--help" | "-h" => return Ok(Startup::Help),
@@ -699,13 +596,10 @@ impl Options {
             }
         }
 
-        // A shell passes both paths; a session that starts the launcher for its
-        // own settings file passes neither, and reads the snapshot the shell
-        // would have written and the settings file beside the user's config.
+        // A session that starts the launcher for its own settings file passes
+        // neither path, and reads the snapshot a shell would have written and
+        // the settings file beside the user's config.
         let options = Options {
-            bus: bus
-                .map(PathBuf::from)
-                .unwrap_or_else(|| runtime.join("bus.sock")),
             settings: snapshot
                 .map(PathBuf::from)
                 .unwrap_or_else(|| runtime.join("launcher.json")),
@@ -715,26 +609,75 @@ impl Options {
             mode,
             menu,
             session_menu,
+            launcher,
         };
 
-        Ok(if print_style {
-            Startup::PrintStyle(options)
-        } else {
-            Startup::Run(options)
+        Ok(match verb {
+            Some(verb) => Startup::Action(verb, options),
+            None if print_style => Startup::PrintStyle(options),
+            None => Startup::Run(options),
         })
     }
 }
 
-/// The directory the shell keeps its socket and its snapshots in.  The three
-/// spellings are the ones the shell itself tries, in the same order, so a
-/// launcher started by hand reads the same files the running shell wrote.
+/// What the command line asked for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Startup {
+    Run(Options),
+    /// Print the settings this launcher resolves and exit, without a display.
+    PrintStyle(Options),
+    /// Run one program and exit: a lock screen, the settings file, the
+    /// notification centre or the night light.
+    Action(Verb, Options),
+    Help,
+    Version,
+}
+
+/// The verbs that were the shell's and are now programs flit starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Verb {
+    Lock,
+    Settings,
+    Notifications,
+    NightLight,
+}
+
+/// Remember `verb`, refusing a second one: `flit --lock --night-light` has no
+/// one answer, and silently doing one of them would be worse than saying so.
+fn choose(slot: &mut Option<Verb>, verb: Verb, option: &str) -> Result<(), String> {
+    if let Some(other) = slot {
+        return Err(format!(
+            "{option} and {} are two actions; name one",
+            other.name()
+        ));
+    }
+
+    *slot = Some(verb);
+
+    Ok(())
+}
+
+impl Verb {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Lock => "--lock",
+            Self::Settings => "--open-settings",
+            Self::Notifications => "--notifications",
+            Self::NightLight => "--night-light",
+        }
+    }
+}
+
+/// The directory a shell would keep its snapshots in.  The three spellings are
+/// the ones WheLK itself tries, in the same order, so a launcher started by
+/// hand reads the same snapshot the running shell wrote.
 fn runtime_directory() -> PathBuf {
-    if let Some(value) = std::env::var_os("WHELK_RUNTIME_DIR") {
+    if let Some(value) = std::env::var_os("FLIT_RUNTIME_DIR") {
         return PathBuf::from(value);
     }
 
     if let Some(value) = std::env::var_os("XDG_RUNTIME_DIR") {
-        return PathBuf::from(value).join("whelk");
+        return PathBuf::from(value).join("flit");
     }
 
     let temporary = std::env::var_os("TMPDIR")
@@ -744,7 +687,7 @@ fn runtime_directory() -> PathBuf {
     // SAFETY: `geteuid` takes no arguments and cannot fail.
     let uid = unsafe { libc::geteuid() };
 
-    temporary.join(format!("whelk-{uid}"))
+    temporary.join(format!("flit-{uid}"))
 }
 
 fn value(arguments: &[String], index: &mut usize, option: &str) -> Result<String, String> {

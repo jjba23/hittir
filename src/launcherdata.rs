@@ -155,11 +155,12 @@ pub fn desktop_dirs() -> Vec<PathBuf> {
 
 /// The application roots a session may not have put in `XDG_DATA_DIRS`.
 ///
-/// whelk is started by a compositor, and a compositor's environment is as small
-/// as its startup file made it: Guix, Nix, Flatpak and Snap each keep their own
-/// applications directory, and a shell that only read the inherited list found
-/// a fraction of what is installed.  These follow the session's directories, so
-/// the user's own entries and the session's precedence are untouched.
+/// The launcher is started by a compositor or a keybinding, and that
+/// environment is as small as its startup file made it: Guix, Nix, Flatpak and
+/// Snap each keep their own applications directory, and a launcher that only
+/// read the inherited list found a fraction of what is installed.  These follow
+/// the session's directories, so the user's own entries and the session's
+/// precedence are untouched.
 fn well_known_data_dirs(home: &Path) -> Vec<PathBuf> {
     vec![
         home.join(".guix-profile/share"),
@@ -705,8 +706,8 @@ pub fn parse_menu_bytes(bytes: &[u8]) -> Vec<LauncherItem> {
     items
 }
 
-/// The built-in session menu.  It is part of the shell so a power button never
-/// depends on an external menu program, and every row's command is
+/// The built-in session menu.  It is part of the launcher, so a power button
+/// never depends on an external menu program, and every row's command is
 /// [`crate::power`]'s chain rather than a systemd-only verb: the same menu works
 /// on a systemd session, an elogind one and a machine with neither.
 pub fn session_items() -> Vec<LauncherItem> {

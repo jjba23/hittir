@@ -39,7 +39,7 @@ impl Default for LauncherKeys {
 }
 
 impl LauncherKeys {
-    /// The built-in map: the prefixes above and `app` as the mode `whelk
+    /// The built-in map: the prefixes above and `app` as the mode `flit
     /// --launcher` opens with.
     pub fn new() -> Self {
         Self {
@@ -65,7 +65,7 @@ impl LauncherKeys {
         MODES.get(index).copied()
     }
 
-    /// Sets the mode `whelk --launcher` opens with; an unknown mode is ignored
+    /// Sets the mode `flit --launcher` opens with; an unknown mode is ignored
     /// and the current one is kept.
     pub fn set_default_mode(&mut self, mode: &str) {
         if Self::is_mode(mode) {

@@ -5,11 +5,12 @@
 
 //! Running programs, ported from `util/command.c`.
 //!
-//! A bar polls programs (wpctl, niri, playerctl) and launches them (a
-//! launcher, a mixer, a screenshot tool).  Both go through a shell so a
-//! configuration can write a pipeline, and both are asynchronous: a compositor
-//! whose bar freezes while `playerctl` waits on a stopped player is not a
-//! compositor any more.
+//! The launcher polls programs (wpctl, niri, playerctl) and launches them (a
+//! menu generator, an application, a screenshot tool).  Both go through a shell
+//! so a configuration can write a pipeline, and both are asynchronous: a
+//! launcher whose card freezes while `playerctl` waits on a stopped player is
+//! not a launcher any more.  A program that is only started, never waited for,
+//! goes through [`crate::actions`] instead.
 
 use std::cell::{Cell, RefCell};
 use std::ffi::OsStr;
@@ -339,5 +340,5 @@ fn spawn_process(
 }
 
 fn log(message: &str) {
-    eprintln!("whelk: command: {message}");
+    eprintln!("flit: command: {message}");
 }

@@ -9,6 +9,77 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 *[Unreleased]
 
+** v0.5.0 (2026-11-29)
+
+*** Changed
+
+- *Clipboard history is delegated to =cliphist=, and the clipboard to
+  =wl-clipboard=.*  `BusClipboard` -- the port that asked the shell for rows,
+  for its status and for every clipboard verb -- is gone, and `src/cliphist.rs`
+  is a `flit::host::ClipboardPort` that runs the standard tools directly:
+  `cliphist list` for the rows, `cliphist` plus `wl-copy` on `$PATH` for the
+  status, `cliphist decode ID | wl-copy` to copy a row back, `cliphist delete`
+  fed the entry's own `id<TAB>preview` line to remove it, and `wl-copy` with the
+  text on standard input for a calculator answer.  Rows keep a 72-character
+  label and a single-line 160-character detail, and pins are always false
+  because `cliphist` has none.  An id is validated as digits (hex included) and
+  the copy pipeline is one `sh -c` whose script is a constant -- the programs and
+  the id arrive as `$1`, `$2` and `$3` -- so nothing unchecked is ever built
+  into a script.  Every command has a two-second deadline, so a wedged
+  `cliphist` cannot freeze the launcher.
+- *The control bus is removed.*  `src/client.rs`, its `hello` handshake, request
+  ids, event sink, read thread, reconnect backoff and the three-second reply
+  deadline are deleted, with `tests/client.rs` and the `--bus` flag: flit has no
+  socket to connect to, and nothing retries one.  `--bus` is now an unknown
+  option and says so.
+- *The focused application's menu snapshot is removed.*  The shell served
+  `menu.snapshot` and ran `menu.activate`; with no shell there is no producer,
+  so `ShellHost` (now `Host`) answers an empty `MenuSnapshot` and a no-op
+  `activate_menu`, and menu-item mode keeps its named empty state.  The decoder
+  for the full shape is in the library for a host that produces one.
+- *Everything flit used to ask the shell for is a local action*, in the new
+  `src/actions.rs`: `flit --lock` runs `hasp --lock`, `flit --open-settings`
+  opens flit's own settings file in `$EDITOR` (else `xdg-open`),
+  `flit --notifications` runs `chime --toggle`, `flit --night-light` runs
+  `dusk --toggle`, and the launcher is flit itself (`--launcher`, `--mode`).
+  Each program is looked for in `$HASP_BIN`/`$CHIME_BIN`/`$DUSK_BIN`, then
+  beside the `flit` binary, then on `$PATH`; the children are detached and
+  reaped by a thread.  The session menu's Lock row runs `flit --lock`, so
+  locking has one answer instead of a `whelk --lock` that no longer exists.
+- *The process is started per use, or resident.*  Started for a mode, a menu or
+  the launcher itself, it quits when its card is dismissed (a new
+  `Launcher::set_on_hide` is what a per-use start installs); started with no
+  mode it stays resident and reloads its settings on a save.  Either way
+  `SIGTERM` and `SIGINT` now end it cleanly: they are blocked in the main thread
+  before anything else runs, a thread waits for them, and the main loop is asked
+  to quit instead of the process dying inside a signal handler.  `--config`,
+  `--print-style`, `--settings` (a snapshot is still accepted and still wins),
+  `--mode`, `--menu` and `--session-menu` all keep working.
+
+*** Verified
+
+- `cargo fmt --all`, `cargo clippy --all-targets --offline -- -D warnings` and
+  `cargo test --offline`: 99 tests across the library and six test binaries (53
+  of them unit tests -- 14 new for the cliphist parser, the status of an absent
+  tool and the port's copy/delete against fake scripts, and 4 for the actions'
+  command lines) plus `tests/config.rs`, which reads the settings files from one
+  `main` on one thread.
+- `./target/debug/flit --print-style --config` against a full settings file and
+  a missing one, `--version`, `--help`, and `--bus` refused as an unknown
+  option.
+- The four action verbs against fake `hasp`, `chime`, `dusk` and `$EDITOR`
+  scripts, which recorded `--lock`, `--toggle`, `--toggle` and the settings
+  path; a missing `HASP_BIN` reported and exited non-zero, and two verbs in one
+  command line refused by name.
+- Clipboard mode on screen in a Wayland session, once with a fake `cliphist`
+  (both rows painted) and once with neither tool on `$PATH` ("Clipboard
+  unavailable -- This host did not install a clipboard service").
+- A resident launcher started against a settings file and sent `SIGTERM`:
+  exited with status 0 and left no process behind.
+- Not verified: a real `cliphist` database (the tool is not installed on this
+  machine), a real lock screen, notification centre or night light, and a Nix or
+  Guix package build.
+
 ** v0.4.0 (2026-11-29)
 
 *** Added

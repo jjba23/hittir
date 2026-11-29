@@ -5,16 +5,15 @@
 
 //! A small JSON reader and writer, ported from `util/json.c`.
 //!
-//! niri's IPC answers (`niri msg -j workspaces`) are JSON, and the shell has no
-//! JSON library to lean on: adding one for three fields would be a dependency
-//! the build does not otherwise need.  This reader is deliberately small -- the
-//! subset an IPC answer uses -- and owns its tree: a [`Json`] value contains its
-//! children, and lookups return references into it.
+//! niri's IPC answers (`niri msg -j workspaces`) are JSON and a shell's launcher
+//! snapshot is JSON, and the launcher has no JSON library to lean on: adding one
+//! for a handful of fields would be a dependency the build does not otherwise
+//! need.  This reader is deliberately small -- the subset such an answer uses --
+//! and owns its tree: a [`Json`] value contains its children, and lookups return
+//! references into it.
 //!
-//! The writer exists for the other direction: the control bus takes one object
-//! per line, so a request is a [`Json::line`] and a frame is the same encoding
-//! the shell writes.  It escapes what a reader must escape and nothing else, so
-//! a frame stays one line.
+//! The writer exists for the other direction, the one-line encoding: it escapes
+//! what a reader must escape and nothing else, so an answer stays one line.
 
 use std::fmt;
 
@@ -142,7 +141,7 @@ impl Json {
         self.get(key).and_then(Json::as_f64).unwrap_or(fallback)
     }
 
-    /// The compact one-line encoding, which is what a bus frame is.
+    /// The compact one-line encoding: what a line-oriented reader is given.
     pub fn render(&self) -> String {
         let mut out = String::new();
 
@@ -151,7 +150,8 @@ impl Json {
         out
     }
 
-    /// The value with the frame's newline, ready to be written to a socket.
+    /// The same encoding with a newline after it, for anything that reads one
+    /// object per line.
     pub fn line(&self) -> String {
         let mut rendered = self.render();
 

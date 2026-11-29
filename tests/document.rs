@@ -9,7 +9,7 @@
 use flit::document::{decode, read};
 use flit::style::{LauncherSettings, LauncherStyle};
 
-/// The document `docs/ipc.org` in the shell's tree publishes, verbatim.
+/// The document the shell published for its launcher, verbatim.
 const DOCUMENTED: &str = r##"{
   "version": 1, "generation": 4, "whelk": "0.59.0", "config": "settings.scm",
   "style": {

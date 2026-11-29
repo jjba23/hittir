@@ -1,17 +1,17 @@
 #+title: Flit
-#+subtitle: the launcher split out of WheLK
+#+subtitle: a launcher of its own
 #+options: toc:nil num:nil
 
-A GTK4 layer-shell launcher for Wayland shells: applications, windows,
+A GTK4 layer-shell launcher for Wayland sessions: applications, windows,
 commands, calculators, files, the web, SSH hosts, session actions, clipboard
-history and the focused application's menus, in one searchable card.
+history and menu rows, in one searchable card.
 
-This is the launcher split out of [[https://github.com/jjba23/whelk][whelk]], and it is now a program of its own.
-The shell links none of it: it writes a snapshot of the settings, starts =flit=
-beside its control socket, and from then on the two talk over that socket.  The
-overlay, its modes and key map, its data and ranking live here; the clipboard,
-the focused application's menus and the shell's own verbs stay with the shell,
-which is the only process that owns them.
+This is the launcher split out of [[https://github.com/jjba23/whelk][whelk]], and it is now a program of its own in
+the strict sense: WheLK is being deleted, so there is no shell process beside it,
+no control socket and nothing to ask.  Flit reads its own Scheme settings,
+draws its own card, takes clipboard history from =cliphist= and =wl-clipboard=,
+and runs the programs its actions name.  The overlay, its modes and key map, its
+data and ranking live here.
 
 * What it does
 
@@ -21,8 +21,9 @@ which is the only process that owns them.
   =NoDisplay=, =Hidden= and =OnlyShowIn= handling.
 - PATH commands, Niri windows, file ranking, SSH hosts, web queries, a
   calculator and the built-in session menu.
-- Clipboard rows asked of the shell: pin, remove, undo, restore and copy.
-- Menu-item search over the focused application's menu snapshot.
+- Clipboard rows from =cliphist=, copied back with =wl-clipboard=: no shell of
+  ours is involved, and a machine without the two tools gets a named empty
+  state.
 - Per-mode prefixes, a configurable default mode and a fuzzy ranking that
   prefers word starts and boundaries.
 - Resizable card, icon and font zoom, keyboard navigation and a click-outside
@@ -30,93 +31,116 @@ which is the only process that owns them.
 
 * The program
 
-The shell starts it as:
+Started per use -- by a keybinding, by the session, by another program:
 
 #+begin_src sh
-flit --bus SOCKET --settings LAUNCHER_JSON [--mode MODE] [--menu COMMAND] [--session-menu]
+flit --mode app          # the applications
+flit --mode clipboard    # clipboard history
+flit --menu COMMAND      # the rows COMMAND lists
+flit --session-menu      # lock, log out, suspend, hibernate, restart, shut down
+flit --launcher          # the overlay in its default mode
 #+end_src
 
-and a session -- or a user with no shell at all -- starts it as:
-
-#+begin_src sh
-flit --config ~/.config/flit/settings.scm
-#+end_src
+and, with none of those, resident: the overlay stays hidden, a save to the
+settings file is picked up, and =SIGTERM= ends the process cleanly.
 
 | Flag | What it does |
 | --- | --- |
-| =--bus SOCKET= | the shell's control socket (default: =bus.sock= in the shell's runtime directory) |
-| =--settings FILE= | the snapshot the shell wrote (=launcher.json=), read once and again on every =config-changed= (default: =launcher.json= in that directory) |
-| =--config FILE= | the launcher's own Scheme settings, read when the snapshot is absent (default: =$XDG_CONFIG_HOME/flit/settings.scm=) |
+| =--config FILE= | the launcher's own Scheme settings (default: =$XDG_CONFIG_HOME/flit/settings.scm=) |
+| =--settings FILE= | a snapshot a shell wrote (=launcher.json=); read when the file exists, and it wins over the settings file (default: =launcher.json= in the runtime directory a shell used) |
 | =--mode MODE= | open the overlay in =MODE= (=app=, =run=, =calc=, =file=, =web=, =window=, =quit=, =ssh=, =clipboard=, =menuitem=, =menu=, =session=) |
 | =--menu COMMAND= | open menu mode for the rows =COMMAND= lists, through the same =WHELK_RETV= script protocol a menu module uses |
 | =--session-menu= | open the built-in session menu |
+| =--launcher=, =-l= | open the overlay in its default mode |
+| =--lock= | start a lock screen (=hasp --lock=) |
+| =--open-settings= | open flit's settings file in =$EDITOR=, else =xdg-open= |
+| =--notifications=, =-n= | ask the notification centre to toggle (=chime --toggle=) |
+| =--night-light= | ask the night light to flip (=dusk --toggle=) |
 | =--print-style= | print the settings this launcher resolved and exit, without needing a display |
 | =--version=, =--help= | print and exit, without needing a display |
 
 The settings come from the first of three sources that exists: the =--settings=
-snapshot the shell wrote, else the =--config= Scheme file, else the launcher's
-own defaults.  A snapshot wins because a shell that wrote one evaluated the same
-settings file and applied the user's overrides to it; a settings file wins over
-the defaults because that is what it is for.
+snapshot, else the =--config= Scheme file, else the launcher's own defaults.  A
+snapshot wins because a shell that wrote one evaluated the same settings file
+and applied the user's overrides to it; the flag stays so that a snapshot is
+still readable, not because anything speaks a socket any more.
 
-With none of the three opening flags the overlay stays hidden and the process
-stays resident: the shell starts a launcher on first use and must be able to
-open it later with a bus event alone.  While hidden it is a process asleep in
-the main loop, with no timer and no polling; the read thread blocks on the
-socket and wakes only when a frame arrives.
+=--lock=, =--open-settings=, =--notifications= and =--night-light= need no
+display, no Guile and no settings file: they start one program and exit, so a
+keybinding never waits for the launcher to start drawing.
 
-Opened this way, the overlay reacts to these events:
+* Actions
 
-| Event | What the launcher does |
+Everything flit used to ask a shell to do is a local action or a direct spawn,
+and =src/actions.rs= is the one module that starts them.
+
+| Action | What runs |
 | --- | --- |
-| =command= with =name= = =launcher= | show the overlay, in the =argument= mode when one is given |
-| =command= with =name= = =menu= | show menu mode for the command in =argument= |
-| =command= with =name= = =session-menu= | show the built-in session menu |
-| =command= with =name= = =clipboard= | show clipboard mode |
-| =config-changed= | re-read the snapshot and repaint with the new generation |
-| =clipboard-changed= | re-read the clipboard rows, if the shell ever sends one |
-| =quit= | exit |
+| lock | =hasp --lock= |
+| settings | =$EDITOR= on flit's own settings file, else =xdg-open= |
+| notifications | =chime --toggle= |
+| night light | =dusk --toggle= |
+| launcher | itself: =flit --launcher=, =flit --mode MODE= |
 
-Every other verb the shell knows belongs to the shell or to another surface, so
-=flit= ignores it and stays hidden.
+Each program is looked for in =$<NAME>_BIN= (=HASP_BIN=, =CHIME_BIN=,
+=DUSK_BIN=), then beside the =flit= binary, then on =$PATH=, in that order.
+Nothing is linked and nothing is required: a missing program is reported and the
+command exits with a failure, and the launcher keeps working without it.
 
-* The bus contract
+The children are detached -- their standard streams go to =/dev/null= and a
+thread reaps them -- so a lock screen or a notification centre outlives the
+process that asked for it.  The session menu's Lock row runs the same verb
+(=flit --lock=), so there is one answer to "how does this session lock".
 
-The contract is the shell's, documented in its own tree
-(=docs/ipc.org= in whelk), and =src/client.rs= is a plain reading of it: one
-JSON object per line over a Unix domain socket, in both directions.
+* Clipboard
 
-#+begin_src json
-{"id":7,"method":"clipboard.rows","params":{}}
-{"id":7,"ok":true,"result":{"rows":[]}}
-{"event":"command","data":{"name":"launcher","argument":"app"}}
-#+end_src
+Clipboard history is delegated to [[https://github.com/sentriz/cliphist][cliphist]] and its clipboard to
+[[https://github.com/bugaevc/wl-clipboard][wl-clipboard]].  =src/cliphist.rs= is the whole of the adapter, and the commands
+are the upstream ones:
 
-The program announces itself with =hello= and the role =launcher=, which is how
-the shell knows there is a launcher to send commands to instead of starting
-one.  It then asks, by method name:
-
-| Method | Why the launcher asks |
+| Launcher | Command |
 | --- | --- |
-| =hello= | announce the =launcher= role and learn the shell's generation |
-| =clipboard.rows= | the rows of clipboard mode |
-| =clipboard.status= | ready, paused, or unavailable |
-| =clipboard.copy= | copy a calculator result instead of shelling out to =wl-copy= |
-| =clipboard.restore= | put a history entry back on the clipboard |
-| =clipboard.pin=, =clipboard.remove=, =clipboard.undo= | the history's own keys |
-| =menu.snapshot= | the focused application's rows, for menu-item mode |
-| =menu.activate= | run the row the user chose |
+| rows | =cliphist list= -- newest first, one row per =id<TAB>preview= line |
+| status | =cliphist= and =wl-copy= both on =$PATH=, else unavailable |
+| copy a row | =cliphist decode ID \| wl-copy= |
+| remove a row | =cliphist delete=, fed the entry's own =id<TAB>preview= line |
+| a calculator answer | =wl-copy=, with the text on standard input |
 
-The stylesheet the card wears is not asked for: it travels in the snapshot as
-=host_css=, because the shell generated it from a palette, a blur and a layer
-rule that are its business.  A theme change arrives as a new snapshot and a
-=config-changed= event, never as two programs re-deriving one card.
+=remove= re-reads =cliphist list= at the moment of deleting and hands the exact
+line back to =cliphist delete=, rather than using =cliphist delete-query=: that
+form matches on the preview text, so deleting one of two identical copies would
+be a coin toss, while =delete= names the entry by its id.  The line has to be
+re-read because a row is painted from a truncated label, and =delete= only takes
+the shape =list= writes.
 
-Nothing here panics on a dead socket.  A missing shell is a named empty state
-(the clipboard says it is unavailable, the menu is empty), a request that is
-not answered in time is an error the caller draws around, and the connection is
-retried with a short backoff for as long as the program runs: a shell can
-restart under its launcher.
+An id is validated as digits (hex included, nothing else) before it reaches a
+command line, and the copy pipeline is one =sh -c= whose script is a constant:
+the two programs and the id arrive as =$1=, =$2= and =$3=, so no text is ever
+built into a script.
+
+=cliphist= has no pins and no undo, so pin, restore and undo answer "not
+supported" and the launcher's clipboard keys do nothing; there is no event
+source either, so the rows are read again every time the overlay opens.  When
+=cliphist= or =wl-copy= is missing the clipboard mode says it is unavailable and
+nothing panics.
+
+Every command has a two-second deadline.  A wedged =cliphist=, or a =wl-copy=
+that never answers, cannot freeze the launcher: the child is terminated and the
+answer is an empty history.
+
+* Signals and the resident process
+
+A launcher started per use is killed by whatever started it, and one that died
+inside a signal handler would leave its layer surface behind.  =SIGTERM= and
+=SIGINT= are blocked in the main thread before anything else runs, and a thread
+waits for them and asks the main loop to quit: the card is destroyed, the
+process returns from its main loop and exits with success.
+
+Started for a mode, a menu or the launcher itself, the process ends when its card
+is dismissed: the card is the whole reason the process exists.  Started with no
+mode at all it is resident -- hidden, reloading its settings when the file is
+saved, waiting for the next request -- and only a signal ends it.  Nothing is
+retried and nothing polls a socket, because there is no socket.
 
 * The snapshot
 
@@ -129,13 +153,21 @@ publish a field this version does not paint, which is no reason to leave the
 user without a launcher.
 
 A snapshot that cannot be read is reported and drawn around, not fatal: the
-shell writes a new one on its next reload and says so on the bus.
+defaults are painted and the next save of the settings file is read.
+
+* The menu snapshot
+
+*Menu-item mode opens on its named empty state.*  The focused application's
+menu tree was served by the shell and the shell is gone, so =Host::menu= answers
+an empty =MenuSnapshot= and =activate_menu= has nothing to activate.  The
+launcher still decodes the full shape (=app_name=, and =id=, =label=, =path= and
+=accel= per row), so a host that produces one has nothing else to change.
 
 * The library
 
 The crate is still a library as well, and =src/main.rs= is only one host for it.
-A host supplies clipboard history, the focused application's menus, a
-stylesheet and its theme:
+A host supplies clipboard history, the focused application's menus, a stylesheet
+and its theme:
 
 #+begin_src rust
 use std::rc::Rc;
@@ -165,7 +197,9 @@ launcher.show(None);
 #+end_src
 
 Without a clipboard or menu service the matching modes still open and show a
-named empty state; nothing else in the launcher depends on them.
+named empty state; nothing else in the launcher depends on them.  A clipboard
+port answers rows, a status, and a row id to copy back: the launcher paints a
+label, never the whole entry, so nothing but the id could name what to put back.
 
 * Configuration
 
@@ -233,15 +267,15 @@ The keys are the fields of =LauncherStyle= and =LauncherSettings=
 file and a shell's snapshot describe the same card: a key is spelled the way
 Scheme spells it, with dashes, so =#:font-size= is =LauncherStyle::font_size=
 and the snapshot's =font_size=.  =#:default-mode= is the one value that is not
-part of the style: it is the mode the launcher's key map opens with when the
-shell sends no argument.
+part of the style: it is the mode the launcher's key map opens with when
+nothing else named one.
 
-The stylesheet the shell used to generate is generated here instead: the
-palette, the radius, the opacity and the font family become CSS rules on
-=window#flit-launcher .flit= and the accent becomes the focused row's border
-(=LauncherStyle::card_css=).  =#:blur=, =#:shine=, =#:reflection= and
-=#:flare= are material values a compositor draws behind the card, so they are
-carried and not invented into declarations this program cannot keep.
+The stylesheet is generated here: the palette, the radius, the opacity and the
+font family become CSS rules on =window#flit-launcher .flit= and the accent
+becomes the focused row's border (=LauncherStyle::card_css=).  =#:blur=,
+=#:shine=, =#:reflection= and =#:flare= are material values a compositor draws
+behind the card, so they are carried and not invented into declarations this
+program cannot keep.
 
 A save is noticed.  The settings file is watched with Gio, so an edit is read
 and painted while the process stays resident: the card takes the new geometry
@@ -277,22 +311,13 @@ foreground: #e6e8ef
 ...
 #+end_src
 
-* What is not on the bus yet
-
-*The focused application's menu snapshot is served empty by the shell.*  The
-producer chain (GTK menus, DBusMenu, AT-SPI, the desktop-entry fallback) lives
-with the bar, which owns the AT-SPI connection, so =menu.snapshot= answers
-={"app_name":"","rows":[]}= and =menu.activate= refuses.  Menu-item mode
-therefore opens and shows its named empty state.  This program already decodes
-the full shape (=app_name=, and =id=, =label=, =path= and =accel= per row), so
-the day the shell serves it, nothing here has to change.
-
 * Build and test
 
 GTK4, =gtk4-layer-shell=, =gdk-pixbuf=, =pkg-config= and the GNU Guile 3.0
 development files (=guile-3.0.pc=) are needed.  Guile is linked, not shelled
 out to: =build.rs= probes it with pkg-config and =src/guile/sys.rs= is the
-audited C boundary.
+audited C boundary.  Nothing is needed to build for =cliphist=, =wl-clipboard=,
+=hasp=, =chime= or =dusk=: they are started by name at run time, if they exist.
 
 #+begin_src sh
 cargo build
@@ -303,9 +328,10 @@ cargo clippy --all-targets -- -D warnings
 
 Most of the tests need no display: geometry, the key map, fuzzy ranking, the
 calculator, desktop entries, PATH commands, SSH hosts, Niri windows, file
-ranking, the session menu, the snapshot decoder, the settings language, and the
-bus client, which plays a fake shell on a real Unix socket in a temporary
-directory.  The card itself needs a Wayland session; WheLK is the intended host.
+ranking, the session menu, the snapshot decoder, the settings language, the
+actions' command lines, and the cliphist row parser and port, which run against
+fake =cliphist= and =wl-copy= scripts in a temporary directory.  The card itself
+needs a Wayland session.
 
 =tests/config.rs= runs with =harness = false= because Guile is global and
 thread-affine: it reads a complete settings file, a file that says nothing, a
@@ -324,6 +350,9 @@ standalone Nix and Guix packages, the development shell and a plain install:
 scripts/install.sh --prefix ~/.local
 #+end_src
 
+=cliphist= and =wl-clipboard= are runtime guests, not dependencies: install them
+from the distribution, and clipboard mode stops saying it is unavailable.
+
 The Guix package needs Rust 1.92:
 #+begin_src sh
 guix time-machine --channels=channels.scm -- build -f guix.scm
@@ -333,8 +362,9 @@ guix time-machine --channels=channels.scm -- build -f guix.scm
 
 | Path | What lives there |
 | --- | --- |
-| =src/main.rs= | the =flit= program: the flags, the GTK application and the host the shell talks to |
-| =src/client.rs= | the control bus: =hello=, requests with ids, events, reconnect |
+| =src/main.rs= | the =flit= program: the flags, the signals, the GTK application and its host |
+| =src/actions.rs= | the programs flit runs: lock, settings, notifications, night light |
+| =src/cliphist.rs= | clipboard history through =cliphist= and =wl-clipboard= |
 | =src/document.rs= | the =launcher.json= decoder and the versions it refuses |
 | =src/settings.rs= | the launcher's own Scheme settings: the path, the load paths and the reader |
 | =src/guile.rs=, =src/guile/sys.rs= | the libguile runtime and the audited C boundary under it |
@@ -344,7 +374,7 @@ guix time-machine --channels=channels.scm -- build -f guix.scm
 | =src/launcherkeys.rs= | the mode map and prefixes |
 | =src/launcher.rs= | geometry, clamping and surface placement |
 | =src/fuzzy.rs=, =src/calc.rs=, =src/filesearch.rs= | ranking, arithmetic and file matching |
-| =src/json.rs= | the JSON reader and writer the bus frames are made of |
+| =src/json.rs= | the JSON reader the snapshot and niri's answers are decoded with |
 | =src/host.rs=, =src/style.rs= | the host boundary and the launcher's own values |
 
 * License

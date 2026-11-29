@@ -5,15 +5,16 @@
 
 //! Reading `launcher.json`.
 //!
-//! The shell writes the snapshot and links nothing here, so the file is the
-//! whole contract (`docs/ipc.org` in the shell's tree).  A document this
-//! program does not understand is refused rather than guessed at: a newer shell
-//! that moved a field would otherwise paint a launcher with silently wrong
-//! defaults, and the user would have no way to tell that from a bug.
+//! A snapshot is a settings source, not a protocol: a shell that is still
+//! installed writes it, and `--settings` reads it the way `--config` reads the
+//! Scheme file.  A document this program does not understand is refused rather
+//! than guessed at: a newer snapshot that moved a field would otherwise paint a
+//! launcher with silently wrong defaults, and the user would have no way to tell
+//! that from a bug.
 //!
 //! Everything below the version is optional.  A snapshot without a `style` is a
 //! launcher in its own colours, and a snapshot without `host_css` is one the
-//! shell has not styled yet; both are named empty states, not errors.
+//! generator has not styled yet; both are named empty states, not errors.
 
 use std::path::Path;
 

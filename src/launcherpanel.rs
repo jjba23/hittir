@@ -8,7 +8,9 @@
 //! One full-output layer surface, one search entry and one ranked list.  The
 //! databases and their parsing live in [`crate::launcherdata`]; this half owns
 //! the widgets, the debounce, the selection and the action a chosen row runs.
-//! The live menu-item mode reads the snapshot the global menu publishes.
+//! The live menu-item mode reads the host's menu snapshot, which the `flit`
+//! program's own host answers empty: the shell that produced it is gone, so the
+//! mode opens on its named empty state.
 
 use std::any::Any;
 use std::cell::RefCell;
@@ -19,6 +21,7 @@ use gtk::prelude::*;
 use gtk4 as gtk;
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
+use crate::cliphist;
 use crate::command;
 use crate::filesearch;
 use crate::host::{ClipboardPort, ClipboardStatus, LauncherHost};
@@ -84,6 +87,8 @@ struct State {
     clipboard: Option<Rc<dyn ClipboardPort>>,
     clipboard_subscription: Option<Box<dyn Any>>,
     host: Rc<dyn LauncherHost>,
+    /// What a launcher started for one use does when its card is dismissed.
+    on_hide: Option<Box<dyn Fn()>>,
 
     width: i32,
     height: i32,
@@ -274,6 +279,7 @@ impl Launcher {
             clipboard,
             clipboard_subscription: None,
             host,
+            on_hide: None,
             width,
             height,
             icon_size,
@@ -393,6 +399,21 @@ impl Launcher {
     pub fn hide(&self) {
         self.cancel_query();
         self.inner.borrow().window.set_visible(false);
+
+        let callback = self.inner.borrow_mut().on_hide.take();
+
+        if let Some(callback) = callback {
+            callback();
+        }
+    }
+
+    /// Ask to be told when the card is hidden.
+    ///
+    /// A launcher started for one use -- `flit --mode app`, `flit --menu ...` --
+    /// exists for one card, and the process that started it wants its exit.  A
+    /// resident launcher installs nothing and stays in its main loop.
+    pub fn set_on_hide(&self, callback: impl Fn() + 'static) {
+        self.inner.borrow_mut().on_hide = Some(Box::new(callback));
     }
 
     pub fn is_visible(&self) -> bool {
@@ -891,8 +912,8 @@ impl Launcher {
     fn clipboard_results(&self, query: &str) -> Vec<LauncherItem> {
         let Some(clipboard) = self.inner.borrow().clipboard.clone() else {
             return vec![unsupported(
-                "Clipboard unavailable",
-                "This shell did not install a clipboard service",
+                ClipboardStatus::Unavailable.text(),
+                ClipboardStatus::Unavailable.hint(),
             )];
         };
         let entries = clipboard.rows();
@@ -1180,18 +1201,18 @@ impl Launcher {
                 command::spawn(&format!("xdg-open {}", quote(&url)));
             }
             ItemKind::Calc => {
-                if let Some(clipboard) = self.inner.borrow().clipboard.as_ref() {
-                    clipboard.copy(&item.action);
-                } else {
-                    command::spawn(&format!("printf '%s' {} | wl-copy", quote(&item.action)));
-                }
+                // A calculator answer is not a history entry: it goes straight
+                // to the clipboard through `wl-copy`, with the text on standard
+                // input, and a missing `wl-copy` is the same absent-tool state
+                // clipboard mode paints.
+                cliphist::copy_text(&item.action);
             }
             ItemKind::Clipboard => {
                 if let (Some(clipboard), Some(id)) = (
                     self.inner.borrow().clipboard.as_ref(),
                     item.clipboard_id.as_deref(),
                 ) {
-                    clipboard.restore(id);
+                    clipboard.copy(id);
                 }
             }
             ItemKind::MenuItem => {
@@ -1201,9 +1222,12 @@ impl Launcher {
             }
             ItemKind::Session => {
                 let action = if item.name == "Lock Screen" {
+                    // The lock screen is `hasp`, but the verb is flit's own:
+                    // `flit --lock` resolves `HASP_BIN`, a sibling binary and
+                    // `$PATH` in that order, exactly as the other actions do.
                     current_exe()
                         .map(|executable| format!("{} --lock", quote(&executable)))
-                        .unwrap_or_else(|| "whelk --lock".to_owned())
+                        .unwrap_or_else(|| "flit --lock".to_owned())
                 } else {
                     item.action.clone()
                 };

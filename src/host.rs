@@ -8,7 +8,13 @@
 //! The launcher owns its card, search, ranking and actions.  A host supplies
 //! the two services the launcher cannot own: clipboard history and the focused
 //! application's live menus.  Both are optional; a host without them gets the
-//! same named empty states WheLK shows when a service is absent.
+//! same named empty states the launcher paints for a service that is absent.
+//!
+//! The `flit` program's own host answers the clipboard from
+//! [`crate::cliphist`], which delegates to `cliphist` and `wl-clipboard`, and
+//! the menus with an empty snapshot: the shell that used to serve them is gone,
+//! so menu-item mode opens on its named empty state.  A library host may serve
+//! either from wherever it likes.
 
 use std::rc::Rc;
 
@@ -50,16 +56,25 @@ impl ClipboardStatus {
 
 /// A host's clipboard history.
 pub trait ClipboardPort {
+    /// Every entry, newest first, as the launcher paints it.
     fn rows(&self) -> Vec<ClipboardRow>;
     fn status(&self) -> ClipboardStatus;
-    fn copy(&self, text: &str) -> bool;
+    /// Put the entry `id` back on the clipboard.  The argument names a row, not
+    /// text: a row's content is the service's, and a launcher paints a label,
+    /// not the whole entry.
+    fn copy(&self, id: &str) -> bool;
+    /// Restore a removed entry.  A service that keeps no such history answers
+    /// `false` and the launcher's clipboard keys do nothing.
     fn restore(&self, id: &str) -> bool;
     fn toggle_pin(&self, id: &str) -> bool;
     fn remove(&self, id: &str) -> bool;
     fn undo_remove(&self) -> bool;
 
     /// Subscribe to changes.  The returned value is kept alive by the launcher
-    /// and dropped to unsubscribe; its concrete type is the host's business.
+    /// and dropped to unsubscribe; its concrete type is the host's business.  A
+    /// host with no event source -- `cliphist` has none -- returns a value that
+    /// does nothing: the launcher reads the rows again every time the overlay
+    /// opens.
     fn watch(&self, callback: Rc<dyn Fn()>) -> Box<dyn std::any::Any>;
 }
 
@@ -87,7 +102,9 @@ pub trait LauncherHost {
     /// Clipboard history, or `None` when the host has no service.
     fn clipboard(&self) -> Option<Rc<dyn ClipboardPort>>;
 
-    /// The focused application's current menu snapshot.
+    /// The focused application's current menu snapshot.  The `flit` program's
+    /// own host answers an empty one: the shell that produced it is gone, and
+    /// menu-item mode shows its named empty state.
     fn menu(&self) -> MenuSnapshot;
 
     /// Run the menu row by the id the snapshot assigned.

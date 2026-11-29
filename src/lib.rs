@@ -11,15 +11,18 @@
 //! application's menus, a stylesheet and its theme; without those the launcher
 //! still starts and shows its own empty states.
 //!
-//! The `flit` program in `src/main.rs` is the host the shell starts: it reads
-//! the snapshot through [`document`], or its own Scheme settings through
-//! [`settings`] and [`guile`], answers the launcher's questions over the control
-//! bus through [`client`], and keeps only the drawing in `gtk`.
+//! The `flit` program in `src/main.rs` is that host: it reads the snapshot
+//! through [`document`], or its own Scheme settings through [`settings`] and
+//! [`guile`], takes clipboard history from [`cliphist`] -- `cliphist` and
+//! `wl-clipboard`, with no shell in between -- and runs the programs its
+//! actions name through [`actions`].  There is no control bus: the shell that
+//! used to answer one is gone, and nothing here talks to a socket.
 
 #![deny(unsafe_op_in_unsafe_fn)]
 
+pub mod actions;
 pub mod calc;
-pub mod client;
+pub mod cliphist;
 pub mod command;
 pub mod document;
 pub mod filesearch;
@@ -37,7 +40,7 @@ pub mod settings;
 pub mod sources;
 pub mod style;
 
-pub use client::{BusError, Client, Event};
+pub use cliphist::Cliphist;
 pub use document::{DocumentError, LauncherDocument};
 pub use host::{ClipboardPort, ClipboardRow, ClipboardStatus, LauncherHost, MenuRow, MenuSnapshot};
 pub use launcherpanel::Launcher;

@@ -5,17 +5,19 @@
 
 //! The session's power verbs, from whatever the machine actually has.
 //!
-//! A shell runs on more than systemd.  whelk's own logind features already
-//! speak D-Bus (`org.freedesktop.login1`), which elogind answers identically,
-//! but a *command* a menu row or a click runs has to name a program: on Void
-//! the same session may have `loginctl` from elogind, `systemctl` from systemd,
-//! or neither, and suspend may come from `zzz` instead.  Every verb here is one
-//! shell chain that tries the session manager first and the plain tools last,
-//! so a machine without systemd still sleeps and shuts down.
+//! A session runs on more than systemd.  The logind features this launcher's
+//! session menu relies on already speak D-Bus (`org.freedesktop.login1`), which
+//! elogind answers identically, but a *command* a menu row or a click runs has
+//! to name a program: on Void the same session may have `loginctl` from
+//! elogind, `systemctl` from systemd, or neither, and suspend may come from
+//! `zzz` instead.  Every verb here is one shell chain that tries the session
+//! manager first and the plain tools last, so a machine without systemd still
+//! sleeps and shuts down.
 //!
-//! The chains are data, not policies of their own: the shell menu, the
-//! launcher's session mode and the Scheme defaults all read them from here, so
-//! there is one answer to "how does this machine power off" rather than three.
+//! The chains are data, not policies of their own: the session menu and the
+//! Scheme defaults both read them from here, so there is one answer to "how does
+//! this machine power off".  Locking is not one of these chains: it belongs to
+//! `hasp`, and [`Action::Lock`] names this program's verb that starts it.
 
 /// One verb a session menu offers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,8 +41,10 @@ impl Action {
     /// normal answer on the machines that do not have it.
     pub fn command(self) -> &'static str {
         match self {
-            // The lock is whelk's own, not the session's.
-            Self::Lock => "whelk --lock",
+            // The lock is hasp's, reached through this program's own verb: flit
+            // resolves HASP_BIN, a sibling binary and $PATH, and starts it.  No
+            // lock lives here.
+            Self::Lock => "flit --lock",
             // A session without logind has no portable "end my session": the
             // compositor owns it, so the chain stops at the two loginctl
             // verbs rather than guessing at a process to signal.
