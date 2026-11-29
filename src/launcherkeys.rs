@@ -1,14 +1,14 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 //! The launcher's own key map, ported from `util/launcherkeys.c`.
 //!
-//! flit does not own the session's keyboard: a compositor binding opens the
+//! hittir does not own the session's keyboard: a compositor binding opens the
 //! launcher.  Once it is open, the launcher reads one key of its own -- the
 //! prefix that chooses a mode, `@` for windows, `>` for a command, and so on --
-//! and that map is flit's to change.
+//! and that map is hittir's to change.
 
 /// The modes in the order the settings window lists them.
 pub const MODES: [&str; 10] = [
@@ -39,7 +39,7 @@ impl Default for LauncherKeys {
 }
 
 impl LauncherKeys {
-    /// The built-in map: the prefixes above and `app` as the mode `flit
+    /// The built-in map: the prefixes above and `app` as the mode `hittir
     /// --launcher` opens with.
     pub fn new() -> Self {
         Self {
@@ -65,7 +65,7 @@ impl LauncherKeys {
         MODES.get(index).copied()
     }
 
-    /// Sets the mode `flit --launcher` opens with; an unknown mode is ignored
+    /// Sets the mode `hittir --launcher` opens with; an unknown mode is ignored
     /// and the current one is kept.
     pub fn set_default_mode(&mut self, mode: &str) {
         if Self::is_mode(mode) {

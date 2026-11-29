@@ -3,11 +3,79 @@
 #+email: jjbigorra@gmail.com
 #+options: toc:nil
 
-All notable changes to flit. Changes are listed per release (tag), and within each release under what was added, changed or verified.
+All notable changes to hittir. Changes are listed per release (tag), and within each release under what was added, changed or verified.
 
 This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioning]].
 
 *[Unreleased]
+
+** v0.6.0 (2026-11-29)
+
+*** The name
+
+- *The project is called =hittir=.* It is Old Norse for *finder*, which is what a
+  launcher does: it finds the application, the window, the file, the host, the
+  command, the sum, the clipped line. The old name was =flit=, and before that
+  the launcher was a part of WheLK. Nothing of the program changed; everything of
+  its name did.
+
+*** Changed
+
+- *The binary, the crate, the package and the library are =hittir=*:
+  =Cargo.toml= names =hittir= for the package, the =[lib]= and the =[[bin]]=, so
+  =cargo build= produces =target/release/hittir=, and =default.nix=, =guix.scm=
+  and =scripts/install.sh= install =hittir= and
+  =<prefix>/share/doc/hittir/README.org= beside it.
+- *The settings language is =(hittir config)=*, installed at
+  =<prefix>/share/guile/site/3.0/hittir/config.scm=. Its exports are renamed with
+  the module -- =hittir!=, =(hittir-style->alist)=, =(hittir-default-mode)=,
+  =(hittir-reset!)= -- because a module that keeps the old names would be a
+  second name for the same thing, and the point of a rename is one name.
+- *The settings file lives at =$XDG_CONFIG_HOME/hittir/settings.scm=*, and
+  =hittir --print-style= prints =(hittir config)='s values from it.
+- *The environment variables are =$HITTIR_SCHEME_DIR= and
+  =$HITTIR_RUNTIME_DIR=.*  The =$WHELK_*= variables a session exports
+  (=WHELK_RUNTIME_DIR=, =WHELK_WEB_SEARCH=, =WHELK_RETV=) keep their names: they
+  are the session's protocol, not this program's name.
+- *The card's CSS was renamed with it*: =window#flit-launcher .flit= is now
+  =window#hittir-launcher .hittir=, and every helper class follows
+  (=.hittir-entry=, =.hittir-row=, =.hittir-icon=, ...). A =#:css= sheet written
+  against the old classes needs the same one-word edit.
+- *The window namespace and the application id follow*: the window namespace is
+  =hittir=, and the GApplication id is =org.hittir.Hittir= -- the id names this
+  program, not the shell it was split out of.
+- *Every message the program prints is prefixed with =hittir:=*, including the
+  ones a missing tool, a broken settings file and a refused snapshot produce.
+- *The version is 0.6.0.*  A rename that moves a settings file, a module name and
+  an environment variable is a breaking change, and this project says so with a
+  number rather than with a paragraph.
+- An elaborate =README.org=: what the launcher is in five seconds, what it
+  searches, how to install it with Guix, Nix or =scripts/install.sh=, a quick
+  start under a minute with Niri, Sway and Hyprland bindings, every flag, every
+  mode and prefix, every settings key with its default, the clipboard contract,
+  the session menu's power chains, the library's host trait, the module map, and
+  a migration table from =flit=.
+
+*** Verified
+
+- =cargo fmt --all --check=, =cargo clippy --all-targets --locked -- -D
+  warnings= and =cargo test --locked=: 99 tests, all passing, with the crate
+  renamed to =hittir= and the module renamed to =(hittir config)=.
+- =hittir --version= prints =hittir 0.6.0=, and =hittir --help= names every flag
+  and the new default paths.
+- =hittir --print-style --config FILE= against a real settings file: the file was
+  read through =(hittir config)=, and the geometry, the palette and the
+  =#:default-mode= it named came back resolved. Against a missing file, the
+  defaults.
+- =scripts/install.sh --debug --no-build --prefix /usr/local --destdir STAGE=
+  staged =bin/hittir=, =share/guile/site/3.0/hittir/config.scm=,
+  =share/doc/hittir/README.org= and =share/licenses/hittir/LICENSE=.
+- =org-lint= and an HTML export of =README.org=: no broken tables, no broken
+  links, and the two assets (=docs/banner.svg=, =docs/hittir.svg=) render.
+- Not verified: a Guix or Nix build of the renamed package, and the card on
+  screen in a Wayland session (the rename does not touch what is painted, but the
+  stylesheet's class names do change, so a theme written for =flit= will need the
+  edit described above).
 
 ** v0.5.0 (2026-11-29)
 

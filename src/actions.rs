@@ -1,19 +1,19 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
-//! The programs flit runs for itself.
+//! The programs hittir runs for itself.
 //!
 //! Everything the launcher used to ask a shell to do is now a local action or a
 //! direct spawn, and this is the one module that starts them:
 //!
 //! | Action | What runs |
 //! | --- | --- |
-//! | `flit --lock` | `hasp --lock` |
-//! | `flit --open-settings` | `$EDITOR` on flit's own settings file, else `xdg-open` |
-//! | `flit --notifications` | `chime --toggle` |
-//! | `flit --night-light` | `dusk --toggle` |
+//! | `hittir --lock` | `hasp --lock` |
+//! | `hittir --open-settings` | `$EDITOR` on hittir's own settings file, else `xdg-open` |
+//! | `hittir --notifications` | `chime --toggle` |
+//! | `hittir --night-light` | `dusk --toggle` |
 //!
 //! The clipboard is delegated to `cliphist` and `wl-clipboard` and lives in
 //! [`crate::cliphist`]; the launcher itself needs no action, it is this
@@ -48,7 +48,7 @@ pub fn night_light() -> Result<(), String> {
     run(&binary("DUSK_BIN", "dusk"), &["--toggle"])
 }
 
-/// Open flit's own settings file, the one this program reads, in the user's
+/// Open hittir's own settings file, the one this program reads, in the user's
 /// editor; with no `$EDITOR`, whatever the desktop opens Scheme files with.
 ///
 /// The path is the one this invocation resolved, so `--config` a launcher was
@@ -173,8 +173,11 @@ mod tests {
     #[test]
     fn the_editor_gets_the_settings_file_as_its_own_word() {
         assert_eq!(
-            settings_command(Some("vi"), Path::new("/home/joe/.config/flit/settings.scm")),
-            "vi /home/joe/.config/flit/settings.scm"
+            settings_command(
+                Some("vi"),
+                Path::new("/home/joe/.config/hittir/settings.scm")
+            ),
+            "vi /home/joe/.config/hittir/settings.scm"
         );
         assert_eq!(
             settings_command(Some("emacsclient -c"), Path::new("/tmp/a b/settings.scm")),
@@ -202,7 +205,7 @@ mod tests {
     fn a_program_with_no_override_is_looked_for_by_name() {
         // The test binary's directory holds no `hasp`, so the name is the
         // answer; what matters is that an unset variable is not an error.
-        let path = binary("FLIT_TEST_UNSET_BINARY", "hasp");
+        let path = binary("HITTIR_TEST_UNSET_BINARY", "hasp");
 
         assert!(path.ends_with("hasp"), "{}", path.display());
     }

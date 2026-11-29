@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -6,7 +6,7 @@
 //! Searching the whole home directory: which paths a query finds, in what
 //! order, and what the walk is told to skip.
 
-use flit::filesearch::{command, ignored, rank, score};
+use hittir::filesearch::{command, ignored, rank, score};
 
 #[test]
 fn a_basename_match_beats_a_parent_directory_match() {

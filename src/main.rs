@@ -1,18 +1,18 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
-//! The `flit` program.
+//! The `hittir` program.
 //!
 //! There is no shell behind this launcher any more.  The program reads its own
 //! settings -- its Scheme file, or a snapshot a shell wrote before it was
 //! deleted -- draws its own card, asks `cliphist` for clipboard history
-//! ([`flit::cliphist`]) and runs the programs its actions name itself
-//! ([`flit::actions`]).  Nothing of it talks to a control socket: there is no
+//! ([`hittir::cliphist`]) and runs the programs its actions name itself
+//! ([`hittir::actions`]).  Nothing of it talks to a control socket: there is no
 //! bus, no reconnection, and no event loop kept alive for one.
 //!
-//! It is started per use -- `flit --mode app`, `flit --menu ...` -- or
+//! It is started per use -- `hittir --mode app`, `hittir --menu ...` -- or
 //! resident.  A per-use process quits when its card is dismissed; a resident
 //! one stays hidden, picks up a save to its settings file, and waits to be
 //! asked.  Both exit cleanly on `SIGTERM`.
@@ -30,33 +30,33 @@ use std::thread;
 use gtk::prelude::*;
 use gtk4 as gtk;
 
-use flit::Launcher;
-use flit::actions;
-use flit::cliphist::Cliphist;
-use flit::document::{self, LauncherDocument};
-use flit::host::{ClipboardPort, LauncherHost, MenuSnapshot};
-use flit::settings::{self, Settings};
-use flit::style::LauncherStyle;
+use hittir::Launcher;
+use hittir::actions;
+use hittir::cliphist::Cliphist;
+use hittir::document::{self, LauncherDocument};
+use hittir::host::{ClipboardPort, LauncherHost, MenuSnapshot};
+use hittir::settings::{self, Settings};
+use hittir::style::LauncherStyle;
 
-/// The application id.  Flit runs beside the session rather than as part of a
+/// The application id.  Hittir runs beside the session rather than as part of a
 /// shell, so the id names this program and not a shell.
-const APPLICATION_ID: &str = "org.whelk.Flit";
+const APPLICATION_ID: &str = "org.hittir.Hittir";
 
 const USAGE: &str = "\
-Usage: flit [OPTIONS]
+Usage: hittir [OPTIONS]
 
   --config FILE      the launcher's own Scheme settings
-                     (default: $XDG_CONFIG_HOME/flit/settings.scm)
+                     (default: $XDG_CONFIG_HOME/hittir/settings.scm)
   --settings FILE    a snapshot a shell wrote (launcher.json); when it exists
                      it wins over the settings file
                      (default: $WHELK_RUNTIME_DIR/launcher.json, or
-                     $XDG_RUNTIME_DIR/flit/launcher.json)
+                     $XDG_RUNTIME_DIR/hittir/launcher.json)
   --mode MODE        open the overlay in MODE at startup
   --menu COMMAND     open the menu rows COMMAND lists
   --session-menu     open the built-in session menu
   --launcher, -l     open the overlay in its default mode
   --lock             start a lock screen (hasp --lock)
-  --open-settings    open flit's settings file in $EDITOR, else xdg-open
+  --open-settings    open hittir's settings file in $EDITOR, else xdg-open
   --notifications, -n
                      ask chime to open or close the notification centre
   --night-light      ask dusk to flip its night light
@@ -104,7 +104,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Ok(Startup::Version) => {
-            println!("flit {}", flit::VERSION);
+            println!("hittir {}", hittir::VERSION);
 
             ExitCode::SUCCESS
         }
@@ -113,13 +113,13 @@ fn main() -> ExitCode {
         Ok(Startup::PrintStyle(options)) => match print_style(&options) {
             Ok(()) => ExitCode::SUCCESS,
             Err(message) => {
-                eprintln!("flit: {message}");
+                eprintln!("hittir: {message}");
 
                 ExitCode::FAILURE
             }
         },
         Err(message) => {
-            eprintln!("flit: {message}");
+            eprintln!("hittir: {message}");
             eprint!("{USAGE}");
 
             ExitCode::FAILURE
@@ -142,7 +142,7 @@ fn action(verb: Verb, options: &Options) -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
-            eprintln!("flit: {message}");
+            eprintln!("hittir: {message}");
 
             ExitCode::FAILURE
         }
@@ -158,7 +158,7 @@ fn run(options: Options) -> ExitCode {
     let guile = match Settings::open() {
         Ok(settings) => Some(Rc::new(settings)),
         Err(error) => {
-            eprintln!("flit: {error}");
+            eprintln!("hittir: {error}");
 
             None
         }
@@ -184,7 +184,9 @@ fn run(options: Options) -> ExitCode {
     let _hold = (!options.resident()).then(|| application.hold());
     // The process name only: our own options are parsed above, and handing them
     // to GApplication would make it refuse them.
-    let program = std::env::args().next().unwrap_or_else(|| "flit".to_owned());
+    let program = std::env::args()
+        .next()
+        .unwrap_or_else(|| "hittir".to_owned());
 
     LOOP_RUNNING.store(true, std::sync::atomic::Ordering::SeqCst);
 
@@ -257,7 +259,7 @@ fn start(application: &gtk::Application, options: Options, guile: Option<Rc<Sett
             // shell that is still installed writes a new snapshot on its next
             // reload.  Exiting here would leave the user with no launcher for a
             // file that is about to be replaced.
-            eprintln!("flit: {message}; the launcher draws its defaults");
+            eprintln!("hittir: {message}; the launcher draws its defaults");
 
             Source::defaults()
         }
@@ -390,7 +392,7 @@ fn print_style(options: &Options) -> Result<(), String> {
         source
             .default_mode
             .as_deref()
-            .unwrap_or(flit::launcherkeys::LauncherKeys::default().default_mode())
+            .unwrap_or(hittir::launcherkeys::LauncherKeys::default().default_mode())
     );
     println!("foreground: {}", optional(&style.foreground));
     println!("background: {}", optional(&style.background));
@@ -446,7 +448,7 @@ impl Runtime {
             Ok(monitor) => monitor,
             Err(error) => {
                 eprintln!(
-                    "flit: cannot watch {}: {error}; a save needs a restart",
+                    "hittir: cannot watch {}: {error}; a save needs a restart",
                     self.config.display()
                 );
 
@@ -483,7 +485,7 @@ impl Runtime {
                     }
                 }
             }
-            Err(message) => eprintln!("flit: {message}; the launcher keeps what it has"),
+            Err(message) => eprintln!("hittir: {message}; the launcher keeps what it has"),
         }
     }
 }
@@ -633,7 +635,7 @@ enum Startup {
     Version,
 }
 
-/// The verbs that were the shell's and are now programs flit starts.
+/// The verbs that were the shell's and are now programs hittir starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Verb {
     Lock,
@@ -642,7 +644,7 @@ enum Verb {
     NightLight,
 }
 
-/// Remember `verb`, refusing a second one: `flit --lock --night-light` has no
+/// Remember `verb`, refusing a second one: `hittir --lock --night-light` has no
 /// one answer, and silently doing one of them would be worse than saying so.
 fn choose(slot: &mut Option<Verb>, verb: Verb, option: &str) -> Result<(), String> {
     if let Some(other) = slot {
@@ -672,12 +674,12 @@ impl Verb {
 /// the ones WheLK itself tries, in the same order, so a launcher started by
 /// hand reads the same snapshot the running shell wrote.
 fn runtime_directory() -> PathBuf {
-    if let Some(value) = std::env::var_os("FLIT_RUNTIME_DIR") {
+    if let Some(value) = std::env::var_os("HITTIR_RUNTIME_DIR") {
         return PathBuf::from(value);
     }
 
     if let Some(value) = std::env::var_os("XDG_RUNTIME_DIR") {
-        return PathBuf::from(value).join("flit");
+        return PathBuf::from(value).join("hittir");
     }
 
     let temporary = std::env::var_os("TMPDIR")
@@ -687,7 +689,7 @@ fn runtime_directory() -> PathBuf {
     // SAFETY: `geteuid` takes no arguments and cannot fail.
     let uid = unsafe { libc::geteuid() };
 
-    temporary.join(format!("flit-{uid}"))
+    temporary.join(format!("hittir-{uid}"))
 }
 
 fn value(arguments: &[String], index: &mut usize, option: &str) -> Result<String, String> {

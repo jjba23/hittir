@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -11,7 +11,7 @@
 //! application's menus, a stylesheet and its theme; without those the launcher
 //! still starts and shows its own empty states.
 //!
-//! The `flit` program in `src/main.rs` is that host: it reads the snapshot
+//! The `hittir` program in `src/main.rs` is that host: it reads the snapshot
 //! through [`document`], or its own Scheme settings through [`settings`] and
 //! [`guile`], takes clipboard history from [`cliphist`] -- `cliphist` and
 //! `wl-clipboard`, with no shell in between -- and runs the programs its

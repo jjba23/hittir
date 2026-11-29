@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -8,8 +8,8 @@
 //! A launcher that is started by a shell can be handed a snapshot
 //! ([`crate::document`]); a launcher that is started by the session, or with no
 //! shell at all, reads its own Scheme.  This module is that second path, and it
-//! needs no other program: libguile evaluates `$XDG_CONFIG_HOME/flit/settings.scm`
-//! (or `--config PATH`), `(flit config)` builds the alist, and
+//! needs no other program: libguile evaluates `$XDG_CONFIG_HOME/hittir/settings.scm`
+//! (or `--config PATH`), `(hittir config)` builds the alist, and
 //! [`LauncherStyle::from_alist`] turns it into the type the card paints with.
 //!
 //! A missing settings file is not an error: the launcher draws its defaults.  A
@@ -24,7 +24,7 @@ use crate::style::{self, LauncherStyle};
 
 /// The settings file a launcher reads when no path is given.
 pub fn default_config_path() -> PathBuf {
-    config_directory().join("flit/settings.scm")
+    config_directory().join("hittir/settings.scm")
 }
 
 /// `$XDG_CONFIG_HOME`, or `~/.config` when it is unset.
@@ -40,14 +40,15 @@ pub fn config_directory() -> PathBuf {
     PathBuf::from(".")
 }
 
-/// The directories `(flit config)` may live in, most specific first.
+/// The directories `(hittir config)` may live in, most specific first.
 ///
 /// Only paths the user or the installer chose: a packaged launcher must not
 /// load whatever happens to sit beside the caller.
 pub fn scheme_paths() -> Vec<PathBuf> {
     let mut candidates = Vec::new();
 
-    if let Some(directory) = std::env::var_os("FLIT_SCHEME_DIR").filter(|value| !value.is_empty()) {
+    if let Some(directory) = std::env::var_os("HITTIR_SCHEME_DIR").filter(|value| !value.is_empty())
+    {
         candidates.push(PathBuf::from(directory));
     }
 
@@ -147,7 +148,7 @@ mod tests {
     fn the_default_config_path_is_under_the_config_directory() {
         let path = default_config_path();
 
-        assert!(path.ends_with("flit/settings.scm"));
+        assert!(path.ends_with("hittir/settings.scm"));
     }
 
     #[test]
@@ -156,7 +157,7 @@ mod tests {
 
         assert_eq!(document.style, LauncherStyle::default_style());
         assert_eq!(document.style.settings.width, 660);
-        assert!(document.host_css.contains("window#flit-launcher .flit"));
+        assert!(document.host_css.contains("window#hittir-launcher .hittir"));
         // A card is a card: the default radius is the smallest one drawn.
         assert!(document.host_css.contains("border-radius: 16px;"));
     }
@@ -164,12 +165,12 @@ mod tests {
     #[test]
     fn a_settings_stylesheet_wins_over_the_generated_one() {
         let style = LauncherStyle {
-            css: Some(".flit { color: red; }".to_owned()),
+            css: Some(".hittir { color: red; }".to_owned()),
             ..LauncherStyle::default_style()
         };
         let document = document_for(style);
 
-        assert_eq!(document.host_css, ".flit { color: red; }");
+        assert_eq!(document.host_css, ".hittir { color: red; }");
     }
 
     #[test]

@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -41,10 +41,10 @@ impl Action {
     /// normal answer on the machines that do not have it.
     pub fn command(self) -> &'static str {
         match self {
-            // The lock is hasp's, reached through this program's own verb: flit
+            // The lock is hasp's, reached through this program's own verb: hittir
             // resolves HASP_BIN, a sibling binary and $PATH, and starts it.  No
             // lock lives here.
-            Self::Lock => "flit --lock",
+            Self::Lock => "hittir --lock",
             // A session without logind has no portable "end my session": the
             // compositor owns it, so the chain stops at the two loginctl
             // verbs rather than guessing at a process to signal.

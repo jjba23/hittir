@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -7,7 +7,7 @@
 //! the built-in prefixes, the override that replaces one, the empty override
 //! that disables one, and the longer-prefix rule.
 
-use flit::launcherkeys::LauncherKeys;
+use hittir::launcherkeys::LauncherKeys;
 
 #[test]
 fn the_built_in_map_selects_each_mode() {

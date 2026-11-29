@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -10,7 +10,7 @@
 //! application's live menus.  Both are optional; a host without them gets the
 //! same named empty states the launcher paints for a service that is absent.
 //!
-//! The `flit` program's own host answers the clipboard from
+//! The `hittir` program's own host answers the clipboard from
 //! [`crate::cliphist`], which delegates to `cliphist` and `wl-clipboard`, and
 //! the menus with an empty snapshot: the shell that used to serve them is gone,
 //! so menu-item mode opens on its named empty state.  A library host may serve
@@ -102,7 +102,7 @@ pub trait LauncherHost {
     /// Clipboard history, or `None` when the host has no service.
     fn clipboard(&self) -> Option<Rc<dyn ClipboardPort>>;
 
-    /// The focused application's current menu snapshot.  The `flit` program's
+    /// The focused application's current menu snapshot.  The `hittir` program's
     /// own host answers an empty one: the shell that produced it is gone, and
     /// menu-item mode shows its named empty state.
     fn menu(&self) -> MenuSnapshot;

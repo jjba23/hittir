@@ -1,4 +1,4 @@
-;; flit -- a launcher overlay for GTK4 Wayland shells
+;; hittir -- a launcher overlay for GTK4 Wayland shells
 ;;
 ;; SPDX-License-Identifier: MIT
 ;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -9,9 +9,9 @@
 ;; evaluate one for it.  A settings file is Scheme that imports this module and
 ;; says what the card is:
 ;;
-;;   (use-modules (flit config))
+;;   (use-modules (hittir config))
 ;;
-;;   (flit!
+;;   (hittir!
 ;;    #:width 660
 ;;    #:height 640
 ;;    #:icon-size 24
@@ -36,15 +36,15 @@
 ;; produced; `#f' means "unset" for a value the launcher inherits from its
 ;; font, its GTK theme or its own sheet.
 ;;
-;; `(flit-style->alist)' is the whole contract: no field is added in Rust that
+;; `(hittir-style->alist)' is the whole contract: no field is added in Rust that
 ;; a settings file cannot name, and an option this page does not know is still
 ;; accepted (`#:allow-other-keys') so a newer file loads on an older program
 ;; instead of raising.
-(define-module (flit config)
-  #:export (flit!
-            flit-style->alist
-            flit-default-mode
-            flit-reset!))
+(define-module (hittir config)
+  #:export (hittir!
+            hittir-style->alist
+            hittir-default-mode
+            hittir-reset!))
 
 ;; The style the current settings file described, and the mode the card opens
 ;; in when nobody asked for one.
@@ -54,7 +54,7 @@
 ;; One configured card.  The geometry keys are `LauncherSettings', the palette
 ;; and material keys are `LauncherStyle', and `default-mode' is the mode the
 ;; launcher opens in when the shell sends no argument.
-(define* (flit! #:key
+(define* (hittir! #:key
                 (width 660)
                 (height 640)
                 (icon-size 24)
@@ -99,13 +99,13 @@
   *style*)
 
 ;; What the Rust reader asks for.  A settings file that says nothing gets the
-;; card `flit' draws before it is told anything else.
-(define (flit-style->alist)
-  (or *style* (flit!)))
+;; card `hittir' draws before it is told anything else.
+(define (hittir-style->alist)
+  (or *style* (hittir!)))
 
 ;; The mode the launcher opens in, as a string the key map knows.  A file that
 ;; names none keeps the symbol `app' this module starts with.
-(define (flit-default-mode)
+(define (hittir-default-mode)
   (if (symbol? *default-mode*)
       (symbol->string *default-mode*)
       *default-mode*))
@@ -113,7 +113,7 @@
 ;; Forget the style the previous settings file described.  The Rust reader calls
 ;; this before it evaluates a file, so a save that removes every key yields the
 ;; defaults instead of the card of the file before it.
-(define (flit-reset!)
+(define (hittir-reset!)
   (set! *style* #f)
   (set! *default-mode* 'app)
   #f)

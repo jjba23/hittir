@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -18,7 +18,7 @@
 ///
 /// A launcher does not need Guile: it needs the small value vocabulary a
 /// configuration reader already produces.  Keeping it here lets another host
-/// read a settings alist without importing flit's Guile module.
+/// read a settings alist without importing hittir's Guile module.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SchemeValue {
     Bool(bool),
@@ -92,7 +92,7 @@ impl LauncherStyle {
         }
     }
 
-    /// The style `(flit config)` described, with the launcher's own defaults
+    /// The style `(hittir config)` described, with the launcher's own defaults
     /// for every key the settings file left out.
     ///
     /// An unknown key is ignored, and `#f` -- how Scheme spells "unset" -- is
@@ -163,11 +163,11 @@ impl LauncherStyle {
             declarations.push_str(&format!("    opacity: {};\n", self.opacity.clamp(0.0, 1.0)));
         }
 
-        let mut sheet = format!("window#{widget_id} .flit {{\n{declarations}}}\n");
+        let mut sheet = format!("window#{widget_id} .hittir {{\n{declarations}}}\n");
 
         if let Some(accent) = &self.accent {
             sheet.push_str(&format!(
-                "window#{widget_id} .flit-entry:focus {{\n    border-color: {accent};\n}}\n"
+                "window#{widget_id} .hittir-entry:focus {{\n    border-color: {accent};\n}}\n"
             ));
         }
 
@@ -178,7 +178,7 @@ impl LauncherStyle {
 /// The CSS id for a named surface.
 pub fn widget_id(name: &str) -> String {
     let source = if name.is_empty() { "surface" } else { name };
-    let mut id = String::from("flit-");
+    let mut id = String::from("hittir-");
 
     for character in source.chars() {
         id.push(
@@ -269,7 +269,10 @@ mod tests {
             ("font", SchemeValue::Text("Inter".to_owned())),
             ("font-size", SchemeValue::Text("11pt".to_owned())),
             ("icon-font", SchemeValue::Text("Symbols".to_owned())),
-            ("css", SchemeValue::Text(".flit { color: red; }".to_owned())),
+            (
+                "css",
+                SchemeValue::Text(".hittir { color: red; }".to_owned()),
+            ),
             ("future-field", SchemeValue::Integer(3)),
         ]));
 
@@ -290,7 +293,7 @@ mod tests {
         assert_eq!(style.font.as_deref(), Some("Inter"));
         assert_eq!(style.font_size.as_deref(), Some("11pt"));
         assert_eq!(style.icon_font.as_deref(), Some("Symbols"));
-        assert_eq!(style.css.as_deref(), Some(".flit { color: red; }"));
+        assert_eq!(style.css.as_deref(), Some(".hittir { color: red; }"));
     }
 
     #[test]
@@ -315,9 +318,9 @@ mod tests {
             opacity: 0.9,
             ..LauncherStyle::default_style()
         };
-        let sheet = style.card_css("flit-launcher");
+        let sheet = style.card_css("hittir-launcher");
 
-        assert!(sheet.contains("window#flit-launcher .flit {"));
+        assert!(sheet.contains("window#hittir-launcher .hittir {"));
         assert!(sheet.contains("background-color: #101010;"));
         assert!(sheet.contains("border-radius: 20px;"));
         assert!(sheet.contains("opacity: 0.9;"));

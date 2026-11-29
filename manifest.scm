@@ -1,4 +1,4 @@
-;; flit -- a launcher overlay for GTK4 Wayland shells
+;; hittir -- a launcher overlay for GTK4 Wayland shells
 ;;
 ;; SPDX-License-Identifier: MIT
 

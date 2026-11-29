@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -7,7 +7,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
-use flit::launcherdata::{
+use hittir::launcherdata::{
     ItemKind, desktop_dirs, file_items, parse_desktop_entry_in_locale, parse_niri_windows,
     rank_indices, scan_command_dirs, scan_desktop_dirs, session_items,
 };
@@ -261,9 +261,9 @@ fn niri_windows_require_an_id_and_title() {
 #[test]
 fn ranking_puts_word_starts_first_and_keeps_empty_queries() {
     let items = vec![
-        flit::launcherdata::LauncherItem::new(ItemKind::App, "Firefox", ""),
-        flit::launcherdata::LauncherItem::new(ItemKind::App, "File Manager", ""),
-        flit::launcherdata::LauncherItem::new(ItemKind::App, "Terminal", ""),
+        hittir::launcherdata::LauncherItem::new(ItemKind::App, "Firefox", ""),
+        hittir::launcherdata::LauncherItem::new(ItemKind::App, "File Manager", ""),
+        hittir::launcherdata::LauncherItem::new(ItemKind::App, "Terminal", ""),
     ];
 
     assert_eq!(rank_indices(&items, "fire", 10), [0]);

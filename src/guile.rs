@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -7,7 +7,7 @@
 //!
 //! A launcher is configured by a Scheme program, not by another process: this
 //! module starts libguile, evaluates the settings file and reads the alist
-//! `(flit config)` produces.  The boundary has three rules:
+//! `(hittir config)` produces.  The boundary has three rules:
 //!
 //! 1. A [`Guile`] handle is created once, on the main thread, and never moved.
 //! 2. Every `SCM` that survives more than one C call is rooted with
@@ -182,7 +182,7 @@ impl Guile {
     ///
     /// The style a previous file described is forgotten first, so a file that
     /// says nothing yields the defaults instead of the card of the file before
-    /// it: `(flit config)` outlives one evaluation, and reloading is normal.
+    /// it: `(hittir config)` outlives one evaluation, and reloading is normal.
     pub fn load(&self, config: &Path) -> Result<(), GuileError> {
         let source = std::fs::read_to_string(config).map_err(|error| {
             GuileError::Evaluation(format!("could not read {}: {error}", config.display()))
@@ -194,10 +194,10 @@ impl Guile {
     }
 
     /// The style the loaded configuration describes, as the alist
-    /// `(flit config)` builds.  The caller turns it into a `LauncherStyle`.
+    /// `(hittir config)` builds.  The caller turns it into a `LauncherStyle`.
     pub fn style(&self) -> Result<Vec<(String, SchemeValue)>, GuileError> {
         let value = self.catch(|| {
-            let procedure = sys::public_ref(c"flit config", c"flit-style->alist");
+            let procedure = sys::public_ref(c"hittir config", c"hittir-style->alist");
 
             Ok(sys::call_0(procedure))
         })?;
@@ -207,7 +207,7 @@ impl Guile {
         match value {
             SchemeValue::Alist(entries) => Ok(entries),
             other => Err(GuileError::Evaluation(format!(
-                "(flit-style->alist) answered {} instead of an alist",
+                "(hittir-style->alist) answered {} instead of an alist",
                 describe(&other)
             ))),
         }
@@ -218,7 +218,7 @@ impl Guile {
     /// key map's own default stands.
     pub fn default_mode(&self) -> Result<Option<String>, GuileError> {
         let value = self.catch(|| {
-            let procedure = sys::public_ref(c"flit config", c"flit-default-mode");
+            let procedure = sys::public_ref(c"hittir config", c"hittir-default-mode");
 
             Ok(sys::call_0(procedure))
         })?;
@@ -231,11 +231,11 @@ impl Guile {
     }
 
     /// Forget the style a previous settings file described.  A missing
-    /// `(flit config)` module -- the first read of the process -- is not an
+    /// `(hittir config)` module -- the first read of the process -- is not an
     /// error: there is nothing to forget, and the file about to be evaluated
     /// imports the module itself.
     fn reset(&self) {
-        let Ok(procedure) = self.catch(|| Ok(sys::public_ref(c"flit config", c"flit-reset!")))
+        let Ok(procedure) = self.catch(|| Ok(sys::public_ref(c"hittir config", c"hittir-reset!")))
         else {
             return;
         };

@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -91,7 +91,7 @@ fn decode_value(value: &Json) -> Result<LauncherDocument, DocumentError> {
 
     if version != VERSION {
         return Err(DocumentError::new(format!(
-            "the snapshot is version {}, and this flit reads version {}",
+            "the snapshot is version {}, and this hittir reads version {}",
             render_version(version),
             render_version(VERSION)
         )));

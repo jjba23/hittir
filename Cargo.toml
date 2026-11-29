@@ -1,23 +1,23 @@
-# flit -- a launcher overlay for GTK4 Wayland shells
+# hittir -- a launcher overlay for GTK4 Wayland shells
 #
 # SPDX-License-Identifier: MIT
 # Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 [package]
-name = "flit"
-version = "0.5.0"
+name = "hittir"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
-description = "A searchable launcher overlay for GTK4 Wayland shells, split out of WheLK"
+description = "A searchable GTK4 layer-shell launcher for Wayland sessions, configured in GNU Guile Scheme"
 publish = false
 
 [lib]
-name = "flit"
+name = "hittir"
 path = "src/lib.rs"
 
 [[bin]]
-name = "flit"
+name = "hittir"
 path = "src/main.rs"
 
 [dependencies]

@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -12,9 +12,9 @@
 
 use std::path::{Path, PathBuf};
 
-use flit::document::LauncherDocument;
-use flit::settings::Settings;
-use flit::style::{LauncherSettings, LauncherStyle};
+use hittir::document::LauncherDocument;
+use hittir::settings::Settings;
+use hittir::style::{LauncherSettings, LauncherStyle};
 
 fn write(directory: &Path, name: &str, body: &str) -> PathBuf {
     let path = directory.join(name);
@@ -41,9 +41,9 @@ fn main() {
         directory.path(),
         "settings.scm",
         r##"
-(use-modules (flit config))
+(use-modules (hittir config))
 
-(flit! #:width 700
+(hittir! #:width 700
        #:height 520
        #:icon-size 32
        #:font-scale 90
@@ -95,7 +95,11 @@ fn main() {
     assert_eq!(guile.default_mode().as_deref(), Some("web"));
 
     // The palette became the stylesheet, because no shell is here to make one.
-    assert!(document.host_css.contains("window#flit-launcher .flit {"));
+    assert!(
+        document
+            .host_css
+            .contains("window#hittir-launcher .hittir {")
+    );
     assert!(
         document
             .host_css
@@ -110,7 +114,7 @@ fn main() {
     let silent = write(
         directory.path(),
         "silent.scm",
-        "(use-modules (flit config))\n",
+        "(use-modules (hittir config))\n",
     );
 
     assert_eq!(read(&guile, &silent).style, LauncherStyle::default_style());
@@ -130,8 +134,8 @@ fn main() {
         directory.path(),
         "partial.scm",
         r#"
-(use-modules (flit config))
-(flit! #:width 480 #:font #f #:background #f #:opacity 0.5)
+(use-modules (hittir config))
+(hittir! #:width 480 #:font #f #:background #f #:opacity 0.5)
 "#,
     );
     let document = read(&guile, &partial);
@@ -148,8 +152,8 @@ fn main() {
         directory.path(),
         "extended.scm",
         r#"
-(use-modules (flit config))
-(flit! #:radius 18 #:future-material 'holographic)
+(use-modules (hittir config))
+(hittir! #:radius 18 #:future-material 'holographic)
 "#,
     );
     let document = read(&guile, &extended);
@@ -161,7 +165,7 @@ fn main() {
     let broken = write(
         directory.path(),
         "broken.scm",
-        "(use-modules (flit config)) (flit! #:width",
+        "(use-modules (hittir config)) (hittir! #:width",
     );
 
     assert!(guile.read(&broken).is_err());
@@ -170,7 +174,7 @@ fn main() {
     let unknown = write(
         directory.path(),
         "unknown.scm",
-        "(use-modules (flit config)) (flit! #:width 1 2 3)",
+        "(use-modules (hittir config)) (hittir! #:width 1 2 3)",
     );
 
     assert!(guile.read(&unknown).is_err());
@@ -185,11 +189,11 @@ fn main() {
         directory.path(),
         "defaults.scm",
         r#"
-(use-modules (flit config))
-(flit!)
+(use-modules (hittir config))
+(hittir!)
 
 (define (expect key value)
-  (let ((found (assq-ref (flit-style->alist) key)))
+  (let ((found (assq-ref (hittir-style->alist) key)))
     (if (equal? found value)
         #t
         (error "expected" key value found))))
@@ -208,12 +212,12 @@ fn main() {
 
 ;; The mode the launcher opens in is read by its own accessor, because the
 ;; launcher's document type has no field for it.
-(unless (equal? (flit-default-mode) "app")
-  (error "default mode" (flit-default-mode)))
+(unless (equal? (hittir-default-mode) "app")
+  (error "default mode" (hittir-default-mode)))
 "#,
     );
 
     read(&guile, &defaults);
 
-    println!("flit config: ok");
+    println!("hittir config: ok");
 }

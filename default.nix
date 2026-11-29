@@ -1,4 +1,4 @@
-# flit -- a launcher overlay for GTK4 Wayland shells
+# hittir -- a launcher overlay for GTK4 Wayland shells
 #
 # SPDX-License-Identifier: MIT
 # Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -15,8 +15,8 @@
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
-  pname = "flit";
-  version = "0.5.0";
+  pname = "hittir";
+  version = "0.6.0";
 
   src = lib.cleanSourceWith {
     src = ./.;
@@ -57,23 +57,23 @@ rustPlatform.buildRustPackage (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    install -Dm755 target/release/flit $out/bin/flit
+    install -Dm755 target/release/hittir $out/bin/hittir
     # The settings language lives where Guile looks for it: the launcher puts
-    # its own prefix's share/guile/site/3.0 on %load-path, so (flit config)
-    # is found without the user setting FLIT_SCHEME_DIR.
+    # its own prefix's share/guile/site/3.0 on %load-path, so (hittir config)
+    # is found without the user setting HITTIR_SCHEME_DIR.
     install -d $out/share/guile/site/3.0
-    cp -R $src/scheme/flit $out/share/guile/site/3.0/flit
-    install -Dm644 README.org $out/share/doc/flit/README.org
-    install -Dm644 LICENSE $out/share/licenses/flit/LICENSE
+    cp -R $src/scheme/hittir $out/share/guile/site/3.0/hittir
+    install -Dm644 README.org $out/share/doc/hittir/README.org
+    install -Dm644 LICENSE $out/share/licenses/hittir/LICENSE
 
     runHook postInstall
   '';
 
   meta = with lib; {
-    description = "A GTK4 Wayland launcher program, split out of WheLK";
-    homepage = "https://github.com/jjba23/flit";
+    description = "A searchable GTK4 layer-shell launcher for Wayland sessions, configured in GNU Guile Scheme";
+    homepage = "https://github.com/jjba23/hittir";
     license = licenses.mit;
     platforms = platforms.linux;
-    mainProgram = "flit";
+    mainProgram = "hittir";
   };
 })

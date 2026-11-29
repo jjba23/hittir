@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -352,7 +352,7 @@ fn truncate(text: &str, limit: usize) -> String {
 /// The `sh -c` argument vector: the script, the name the shell reports, then
 /// the words the script reads as `$1`, `$2`, ...
 fn shell_arguments<'a>(script: &'a str, arguments: &[&'a OsStr]) -> Vec<&'a OsStr> {
-    let mut words = vec![OsStr::new("-c"), OsStr::new(script), OsStr::new("flit")];
+    let mut words = vec![OsStr::new("-c"), OsStr::new(script), OsStr::new("hittir")];
 
     words.extend_from_slice(arguments);
 

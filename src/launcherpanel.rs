@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -8,7 +8,7 @@
 //! One full-output layer surface, one search entry and one ranked list.  The
 //! databases and their parsing live in [`crate::launcherdata`]; this half owns
 //! the widgets, the debounce, the selection and the action a chosen row runs.
-//! The live menu-item mode reads the host's menu snapshot, which the `flit`
+//! The live menu-item mode reads the host's menu snapshot, which the `hittir`
 //! program's own host answers empty: the shell that produced it is gone, so the
 //! mode opens on its named empty state.
 
@@ -114,7 +114,7 @@ impl Launcher {
     ) -> Self {
         let window = gtk::ApplicationWindow::builder()
             .application(application)
-            .title("flit")
+            .title("hittir")
             .build();
 
         window.set_widget_name(&style::widget_id("launcher"));
@@ -128,7 +128,7 @@ impl Launcher {
         let brand = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let brand_row = gtk::Box::new(gtk::Orientation::Horizontal, 7);
         let mark = gtk::Label::new(Some("●"));
-        let title = gtk::Label::new(Some("flit"));
+        let title = gtk::Label::new(Some("hittir"));
         let subtitle = gtk::Label::new(Some("launcher"));
         let close = gtk::Button::from_icon_name("window-close-symbolic");
         let mode_label = gtk::Label::new(Some("Applications"));
@@ -148,16 +148,16 @@ impl Launcher {
         let icon_value = gtk::Label::new(None);
         let font_value = gtk::Label::new(None);
 
-        card.add_css_class("flit");
-        entry.add_css_class("flit-entry");
+        card.add_css_class("hittir");
+        entry.add_css_class("hittir-entry");
         entry.set_placeholder_text(Some("Search applications, windows, commands…"));
         entry.set_hexpand(true);
-        header.add_css_class("flit-header");
-        brand.add_css_class("flit-brand");
-        mark.add_css_class("flit-mark");
+        header.add_css_class("hittir-header");
+        brand.add_css_class("hittir-brand");
+        mark.add_css_class("hittir-mark");
         mark.add_css_class("whelk-accent");
-        title.add_css_class("flit-title");
-        subtitle.add_css_class("flit-subtitle");
+        title.add_css_class("hittir-title");
+        subtitle.add_css_class("hittir-subtitle");
         title.set_xalign(0.0);
         subtitle.set_xalign(0.0);
         brand.set_hexpand(true);
@@ -165,7 +165,7 @@ impl Launcher {
         brand_row.append(&title);
         brand.append(&brand_row);
         brand.append(&subtitle);
-        close.add_css_class("flit-close");
+        close.add_css_class("hittir-close");
         close.add_css_class("circular");
         close.add_css_class("flat");
         close.set_tooltip_text(Some("Close the launcher (Esc)"));
@@ -173,17 +173,17 @@ impl Launcher {
         header.append(&brand);
         header.append(&close);
 
-        mode_label.add_css_class("flit-mode");
+        mode_label.add_css_class("hittir-mode");
         mode_label.set_xalign(0.0);
         mode_label.set_halign(gtk::Align::Start);
-        hint.add_css_class("flit-hint");
+        hint.add_css_class("hittir-hint");
         hint.set_xalign(0.0);
         hint.set_wrap(true);
 
-        footer.add_css_class("flit-footer");
-        icon_label.add_css_class("flit-zoom-label");
-        font_label.add_css_class("flit-zoom-label");
-        grip.add_css_class("flit-grip");
+        footer.add_css_class("hittir-footer");
+        icon_label.add_css_class("hittir-zoom-label");
+        font_label.add_css_class("hittir-zoom-label");
+        grip.add_css_class("hittir-grip");
         spacer.set_hexpand(true);
         grip.set_tooltip_text(Some("Drag to resize the launcher"));
 
@@ -193,13 +193,13 @@ impl Launcher {
             (&font_minus, "Smaller text"),
             (&font_plus, "Larger text"),
         ] {
-            button.add_css_class("flit-zoom");
+            button.add_css_class("hittir-zoom");
             button.add_css_class("flat");
             button.set_tooltip_text(Some(tooltip));
         }
 
-        icon_value.add_css_class("flit-zoom-value");
-        font_value.add_css_class("flit-zoom-value");
+        icon_value.add_css_class("hittir-zoom-value");
+        font_value.add_css_class("hittir-zoom-value");
         footer.append(&icon_label);
         footer.append(&icon_minus);
         footer.append(&icon_plus);
@@ -212,14 +212,14 @@ impl Launcher {
         footer.append(&grip);
 
         list.set_selection_mode(gtk::SelectionMode::Single);
-        list.add_css_class("flit-list");
+        list.add_css_class("hittir-list");
         list.set_activate_on_single_click(true);
-        scroller.add_css_class("flit-scroller");
+        scroller.add_css_class("hittir-scroller");
         scroller.set_child(Some(&list));
         scroller.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
         scroller.set_vexpand(true);
 
-        empty.add_css_class("flit-empty");
+        empty.add_css_class("hittir-empty");
         empty.set_wrap(true);
         empty.set_halign(gtk::Align::Center);
         empty.set_visible(false);
@@ -409,7 +409,7 @@ impl Launcher {
 
     /// Ask to be told when the card is hidden.
     ///
-    /// A launcher started for one use -- `flit --mode app`, `flit --menu ...` --
+    /// A launcher started for one use -- `hittir --mode app`, `hittir --menu ...` --
     /// exists for one card, and the process that started it wants its exit.  A
     /// resident launcher installs nothing and stays in its main loop.
     pub fn set_on_hide(&self, callback: impl Fn() + 'static) {
@@ -500,7 +500,7 @@ impl Launcher {
 
         if layer_shell_available() {
             window.init_layer_shell();
-            window.set_namespace(Some("flit"));
+            window.set_namespace(Some("hittir"));
             window.set_layer(Layer::Overlay);
             // Top and left only: the surface is the card, so the compositor's
             // blur (a layer rule's `background-effect`) covers the card instead
@@ -1222,12 +1222,12 @@ impl Launcher {
             }
             ItemKind::Session => {
                 let action = if item.name == "Lock Screen" {
-                    // The lock screen is `hasp`, but the verb is flit's own:
-                    // `flit --lock` resolves `HASP_BIN`, a sibling binary and
+                    // The lock screen is `hasp`, but the verb is hittir's own:
+                    // `hittir --lock` resolves `HASP_BIN`, a sibling binary and
                     // `$PATH` in that order, exactly as the other actions do.
                     current_exe()
                         .map(|executable| format!("{} --lock", quote(&executable)))
-                        .unwrap_or_else(|| "flit --lock".to_owned())
+                        .unwrap_or_else(|| "hittir --lock".to_owned())
                 } else {
                     item.action.clone()
                 };
@@ -1436,7 +1436,7 @@ impl Launcher {
         let css = gtk::CssProvider::new();
 
         css.load_from_string(&format!(
-            "window#{widget_id} .flit {{ font-size: {size}; }}\n"
+            "window#{widget_id} .hittir {{ font-size: {size}; }}\n"
         ));
 
         let mut state = self.inner.borrow_mut();
@@ -1601,13 +1601,13 @@ fn build_row(item: &LauncherItem, icon_size: i32) -> gtk::ListBoxRow {
         }
     };
 
-    content.add_css_class("flit-row");
+    content.add_css_class("hittir-row");
     name.set_xalign(0.0);
     detail.set_xalign(0.0);
     name.set_ellipsize(gtk::pango::EllipsizeMode::End);
     detail.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-    name.add_css_class("flit-name");
-    detail.add_css_class("flit-detail");
+    name.add_css_class("hittir-name");
+    detail.add_css_class("hittir-detail");
     text.append(&name);
     text.append(&detail);
     text.set_hexpand(true);
@@ -1616,7 +1616,7 @@ fn build_row(item: &LauncherItem, icon_size: i32) -> gtk::ListBoxRow {
 
     let icon_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
-    icon_box.add_css_class("flit-icon");
+    icon_box.add_css_class("hittir-icon");
     icon_box.set_valign(gtk::Align::Center);
     icon_box.append(&icon);
     content.append(&icon_box);
@@ -1654,44 +1654,44 @@ const BASE_CSS: &str = "
     .whelk-surface {
         background-color: transparent;
     }
-    .flit {
+    .hittir {
         padding: 16px 18px 14px 18px;
         border-radius: 16px;
         background-image: linear-gradient(to bottom, alpha(white, 0.06),
                                           alpha(white, 0) 92px);
     }
-    .flit-header {
+    .hittir-header {
         padding: 0 2px 4px 2px;
     }
-    .flit-brand {
+    .hittir-brand {
         padding-top: 1px;
     }
-    .flit-mark {
+    .hittir-mark {
         font-size: 0.82em;
         padding-top: 2px;
     }
-    .flit-title {
+    .hittir-title {
         font-size: 1.1em;
         font-weight: 800;
         letter-spacing: -0.02em;
     }
-    .flit-subtitle {
+    .hittir-subtitle {
         opacity: 0.48;
         font-size: 0.78em;
         letter-spacing: 0.08em;
     }
-    .flit-close {
+    .hittir-close {
         min-width: 30px;
         min-height: 30px;
         padding: 4px;
         border-radius: 999px;
         opacity: 0.62;
     }
-    .flit-close:hover {
+    .hittir-close:hover {
         opacity: 1;
         background-color: alpha(currentColor, 0.12);
     }
-    .flit-entry {
+    .hittir-entry {
         font-size: 1.18em;
         min-height: 44px;
         padding: 0 12px;
@@ -1699,90 +1699,90 @@ const BASE_CSS: &str = "
         border: 1px solid alpha(currentColor, 0.14);
         background-color: alpha(black, 0.20);
     }
-    .flit-entry:focus {
+    .hittir-entry:focus {
         border-color: alpha(currentColor, 0.42);
         box-shadow: 0 0 0 3px alpha(currentColor, 0.08);
     }
-    .flit-mode {
+    .hittir-mode {
         opacity: 0.58;
         font-size: 0.78em;
         letter-spacing: 0.02em;
         padding: 1px 3px;
     }
-    .flit-hint {
+    .hittir-hint {
         opacity: 0.42;
         font-size: 0.78em;
         padding: 2px 2px 0 2px;
     }
-    .flit-footer {
+    .hittir-footer {
         padding: 2px 2px 0 2px;
     }
-    .flit-zoom-label {
+    .hittir-zoom-label {
         opacity: 0.48;
         font-size: 0.78em;
     }
-    .flit-zoom-value {
+    .hittir-zoom-value {
         opacity: 0.62;
         font-size: 0.78em;
         min-width: 42px;
     }
-    .flit-zoom {
+    .hittir-zoom {
         min-width: 26px;
         min-height: 26px;
         padding: 2px 7px;
         border-radius: 8px;
         opacity: 0.72;
     }
-    .flit-zoom:hover {
+    .hittir-zoom:hover {
         opacity: 1;
         background-color: alpha(currentColor, 0.10);
     }
-    .flit-grip {
+    .hittir-grip {
         opacity: 0.36;
         padding: 0 2px 0 6px;
         font-size: 0.95em;
     }
-    .flit-scroller {
+    .hittir-scroller {
         background-color: alpha(black, 0.13);
         border: 1px solid alpha(currentColor, 0.08);
         border-radius: 12px;
         padding: 4px;
     }
-    .flit-list {
+    .hittir-list {
         background: transparent;
         padding: 2px;
     }
-    .flit-list row {
+    .hittir-list row {
         padding: 0;
         background: transparent;
     }
-    .flit-row {
+    .hittir-row {
         padding: 8px 10px;
         border-radius: 9px;
     }
-    .flit-list row:hover .flit-row {
+    .hittir-list row:hover .hittir-row {
         background: alpha(currentColor, 0.07);
     }
-    .flit-list row:selected .flit-row {
+    .hittir-list row:selected .hittir-row {
         background: alpha(currentColor, 0.15);
         box-shadow: inset 2px 0 alpha(currentColor, 0.85);
     }
-    .flit-icon {
+    .hittir-icon {
         min-width: 28px;
         min-height: 28px;
         padding: 4px;
         border-radius: 8px;
         background-color: alpha(currentColor, 0.08);
     }
-    .flit-empty {
+    .hittir-empty {
         padding: 54px 24px;
         opacity: 0.52;
         font-size: 0.95em;
     }
-    .flit-name {
+    .hittir-name {
         font-weight: 600;
     }
-    .flit-detail {
+    .hittir-detail {
         opacity: 0.55;
         font-size: 0.85em;
     }

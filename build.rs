@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -10,8 +10,8 @@ fn main() {
     pkg_config::Config::new()
         .atleast_version("3.0")
         .probe("guile-3.0")
-        .expect("flit needs GNU Guile 3.0 development files (guile-3.0.pc)");
+        .expect("hittir needs GNU Guile 3.0 development files (guile-3.0.pc)");
 
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-env-changed=FLIT_SCHEME_DIR");
+    println!("cargo:rerun-if-env-changed=HITTIR_SCHEME_DIR");
 }

@@ -28,6 +28,10 @@ die() { printf 'release: %s\n' "$*" >&2; exit 1; }
 cargo_version() { sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1; }
 nix_version() { sed -n 's/^  version = "\([^"]*\)";/\1/p' default.nix | head -n 1; }
 current_version() { cargo_version; }
+# The release is named after the package, not after the directory the clone
+# happens to sit in: a tarball called `flit-0.6.0.tar.gz` is a tarball of the
+# wrong project, however the checkout was named.
+package_name() { sed -n 's/^name = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1; }
 
 check_version() {
   local expected=$1 actual
@@ -63,21 +67,22 @@ verify() {
 }
 
 publish() {
-  local version tarball
+  local version name tarball
   version=$(current_version)
+  name=$(package_name)
   check_clean
   check_version "$version"
   check_tag_available "$version"
   check_release_available "$version"
   verify
   mkdir -p dist
-  tarball="dist/$(basename "$PWD")-${version}.tar.gz"
-  git archive --format=tar.gz --prefix="$(basename "$PWD")-${version}/" -o "$tarball" HEAD
+  tarball="dist/${name}-${version}.tar.gz"
+  git archive --format=tar.gz --prefix="${name}-${version}/" -o "$tarball" HEAD
   sha256sum "$tarball" >"${tarball}.sha256"
-  git tag -a "v${version}" -m "$(basename "$PWD") ${version}"
+  git tag -a "v${version}" -m "${name} ${version}"
   git push origin "$(git branch --show-current)"
   git push origin "v${version}"
-  gh release create "v${version}" --title "$(basename "$PWD") ${version}" \
+  gh release create "v${version}" --title "${name} ${version}" \
     --generate-notes "$tarball" "${tarball}.sha256"
 }
 

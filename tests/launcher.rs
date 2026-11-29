@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -6,9 +6,9 @@
 //! C parity for the launcher's pure halves: how a query finds a name, what an
 //! arithmetic expression is worth, and the card's geometry.
 
-use flit::calc::{eval, format};
-use flit::fuzzy::{best, score};
-use flit::launcher;
+use hittir::calc::{eval, format};
+use hittir::fuzzy::{best, score};
+use hittir::launcher;
 
 fn near(left: f64, right: f64) -> bool {
     (left - right).abs() < 0.01

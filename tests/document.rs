@@ -1,4 +1,4 @@
-// flit -- a launcher overlay for GTK4 Wayland shells
+// hittir -- a launcher overlay for GTK4 Wayland shells
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -6,8 +6,8 @@
 //! Reading the shell's launcher snapshot: the wire names it uses, the defaults
 //! an absent field falls back to, and the versions this program refuses.
 
-use flit::document::{decode, read};
-use flit::style::{LauncherSettings, LauncherStyle};
+use hittir::document::{decode, read};
+use hittir::style::{LauncherSettings, LauncherStyle};
 
 /// The document the shell published for its launcher, verbatim.
 const DOCUMENTED: &str = r##"{
@@ -19,7 +19,7 @@ const DOCUMENTED: &str = r##"{
     "font": null, "font_size": null, "icon_font": null, "css": null,
     "settings": {"width": 660, "height": 640, "icon_size": 24, "font_scale": 100}
   },
-  "host_css": "window#whelk-flit-main .flit { background: #181b22; }"
+  "host_css": "window#whelk-hittir-main .hittir { background: #181b22; }"
 }"##;
 
 #[test]
@@ -51,7 +51,7 @@ fn the_documented_snapshot_decodes_into_a_launcher_style() {
     assert_eq!(document.style, expected);
     assert_eq!(
         document.host_css,
-        "window#whelk-flit-main .flit { background: #181b22; }"
+        "window#whelk-hittir-main .hittir { background: #181b22; }"
     );
 }
 
@@ -66,10 +66,10 @@ fn every_optional_field_is_read_from_its_wire_name() {
         "border_color": "#2a2f3a", "radius": 18, "opacity": 0.88, "blur": 6,
         "shine": 0.4, "reflection": 0.3, "flare": 0.2,
         "font": "Inter 11", "font_size": "1.05em", "icon_font": "Symbols Nerd Font 12",
-        "css": ".flit { color: pink; }",
+        "css": ".hittir { color: pink; }",
         "settings": {"width": 720, "height": 700, "icon_size": 32, "font_scale": 115}
       },
-      "host_css": "window#whelk-flit-main .flit { }"
+      "host_css": "window#whelk-hittir-main .hittir { }"
     }"##;
     let style = decode(text).expect("the snapshot decodes").style;
 
@@ -86,7 +86,7 @@ fn every_optional_field_is_read_from_its_wire_name() {
     assert_eq!(style.font.as_deref(), Some("Inter 11"));
     assert_eq!(style.font_size.as_deref(), Some("1.05em"));
     assert_eq!(style.icon_font.as_deref(), Some("Symbols Nerd Font 12"));
-    assert_eq!(style.css.as_deref(), Some(".flit { color: pink; }"));
+    assert_eq!(style.css.as_deref(), Some(".hittir { color: pink; }"));
     assert_eq!(
         style.settings,
         LauncherSettings {
