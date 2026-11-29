@@ -53,7 +53,9 @@ when they are not installed.
 %autosetup
 
 %build
-cd %{name}-%{version}
+# rpm 4.20 and later extract into a per-package build directory and leave
+# the working directory there; older versions leave it one level above.
+[ -d %{name}-%{version} ] && cd %{name}-%{version} || true
 
 # `cargo build' fetches crates.io, which an OBS build cannot reach: vendor the
 # registry (the cargo_vendor service, or cargo vendor plus a .cargo/config.toml
@@ -61,12 +63,20 @@ cd %{name}-%{version}
 cargo build --release --locked --bin hittir
 
 %check
-cd %{name}-%{version}
+# rpm 4.20 and later extract into a per-package build directory and leave
+# the working directory there; older versions leave it one level above.
+[ -d %{name}-%{version} ] && cd %{name}-%{version} || true
 
+# The tests find the source tree's scheme/ through the debug build's
+# manifest directory; spell the path out for Guile as well, so the check
+# does not depend on which profile the test binary was built with.
+export GUILE_LOAD_PATH="$PWD/scheme${GUILE_LOAD_PATH:+:$GUILE_LOAD_PATH}"
 cargo test --locked
 
 %install
-cd %{name}-%{version}
+# rpm 4.20 and later extract into a per-package build directory and leave
+# the working directory there; older versions leave it one level above.
+[ -d %{name}-%{version} ] && cd %{name}-%{version} || true
 
 # One installer for every recipe: scripts/install.sh stages the binary, the
 # (hittir config) settings language, the README and the licence.
