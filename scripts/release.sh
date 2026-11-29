@@ -79,7 +79,7 @@ publish() {
   tarball="dist/${name}-${version}.tar.gz"
   git archive --format=tar.gz --prefix="${name}-${version}/" -o "$tarball" HEAD
   sha256sum "$tarball" >"${tarball}.sha256"
-  git tag -a "v${version}" -m "${name} ${version}"
+  git tag -a "v${version}" -m "$(git log -1 --format=%s)"
   git push origin "$(git branch --show-current)"
   git push origin "v${version}"
   gh release create "v${version}" --title "${name} ${version}" \
