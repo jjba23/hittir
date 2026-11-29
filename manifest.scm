@@ -8,6 +8,7 @@
              (gnu packages freedesktop)
              (gnu packages glib)
              (gnu packages gtk)
+             (gnu packages guile)
              (gnu packages pkg-config)
              (gnu packages rust)
              (gnu packages commencement))
@@ -23,6 +24,7 @@
        gtk
        gtk4-layer-shell
        gdk-pixbuf
+       guile-3.0
        adwaita-icon-theme
        coreutils
        util-linux))

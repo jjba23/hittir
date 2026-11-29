@@ -464,6 +464,15 @@ impl Launcher {
         self.inner.borrow().card.queue_draw();
     }
 
+    /// The mode the overlay opens with when nobody asked for one.
+    ///
+    /// A launcher started by a shell is told which mode to show; a launcher
+    /// that read its own settings file names one there.  An unknown mode is
+    /// ignored, exactly as it is in the key map.
+    pub fn set_default_mode(&self, mode: &str) {
+        self.inner.borrow_mut().keys.set_default_mode(mode);
+    }
+
     fn configure_surface(&self) {
         let state = self.inner.borrow();
         let window = &state.window;
@@ -1426,9 +1435,7 @@ impl Launcher {
         };
         let mut styled = style.clone();
 
-        if styled.radius < 16 {
-            styled.radius = 16;
-        }
+        styled.radius = styled.card_radius();
 
         let widget_id = style::widget_id("launcher");
         let generated = self.inner.borrow().host.css(&styled, &widget_id);

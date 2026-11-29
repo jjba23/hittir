@@ -10,12 +10,13 @@
   gtk4,
   gtk4-layer-shell,
   gdk-pixbuf,
+  guile,
   wayland,
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "flit";
-  version = "0.2.0";
+  version = "0.4.0";
 
   src = lib.cleanSourceWith {
     src = ./.;
@@ -36,6 +37,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     gtk4
     gtk4-layer-shell
     gdk-pixbuf
+    guile
     wayland
   ];
 
@@ -55,6 +57,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
+    install -Dm755 target/release/flit $out/bin/flit
+    # The settings language lives where Guile looks for it: the launcher puts
+    # its own prefix's share/guile/site/3.0 on %load-path, so (flit config)
+    # is found without the user setting FLIT_SCHEME_DIR.
+    install -d $out/share/guile/site/3.0
+    cp -R $src/scheme/flit $out/share/guile/site/3.0/flit
     install -Dm644 README.org $out/share/doc/flit/README.org
     install -Dm644 LICENSE $out/share/licenses/flit/LICENSE
 
@@ -62,9 +70,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
   '';
 
   meta = with lib; {
-    description = "A GTK4 Wayland launcher overlay, split out of WheLK";
+    description = "A GTK4 Wayland launcher program, split out of WheLK";
     homepage = "https://github.com/jjba23/flit";
     license = licenses.mit;
     platforms = platforms.linux;
+    mainProgram = "flit";
   };
 })

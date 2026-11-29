@@ -1,0 +1,106 @@
+#+title: Changelog and News 📰
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+options: toc:nil
+
+All notable changes to flit. Changes are listed per release (tag), and within each release under what was added, changed or verified.
+
+This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioning]].
+
+*[Unreleased]
+
+** v0.4.0 (2026-11-29)
+
+*** Added
+
+- *The launcher configures itself.*  Flit reads its own GNU Guile Scheme file,
+  =$XDG_CONFIG_HOME/flit/settings.scm= (or =--config PATH=), evaluates it with
+  libguile in its own process and paints the card it describes.  There is no
+  shell in the loop and no JSON snapshot to write: the process that reads the
+  settings is the process that draws them.  A settings file says what the card
+  is and nothing else is needed:
+
+  #+begin_src scheme
+  (use-modules (flit config))
+  (flit! #:width 660 #:height 640 #:radius 16 #:opacity 0.94
+         #:background "rgba(18, 20, 26, 0.94)" #:accent "#7aa2f7")
+  #+end_src
+- *The settings language*, =scheme/flit/config.scm=.  =(flit config)= exports
+  =flit!=, the entry point every key lives on; =(flit-style->alist)=, the alist
+  the Rust reader decodes; =(flit-default-mode)= for the one value that is not
+  part of the card's style; and =(flit-reset!)=, so a save that removes every
+  key yields the defaults instead of the card of the file before it.  The keys
+  are the fields =LauncherStyle= and =LauncherSettings= already had -- =width=,
+  =height=, =icon-size=, =font-scale=, =foreground=, =background=, =accent=,
+  =border-color=, =radius=, =opacity=, =blur=, =shine=, =reflection=,
+  =flare=, =font=, =font-size=, =icon-font=, =css= -- plus =default-mode=.
+  Every key is optional, =#f= means unset, and an unknown key is accepted and
+  ignored rather than raising.
+- *A libguile runtime of our own*: =src/guile.rs= starts Guile once on the main
+  thread, puts the settings language on =%load-path=, evaluates the file by
+  reading its source rather than through Scheme's =load= (whose compiled copy in
+  =~/.cache/guile= is considered fresh for a whole second), walks the alist into
+  owned Rust values, and turns every Scheme exception into a =Result= at the
+  boundary instead of unwinding through GTK.  =src/guile/sys.rs= is the audited
+  C ABI, and =build.rs= probes =guile-3.0= with pkg-config.
+- *=--config PATH=* names the settings file, and *=--print-style=* prints the
+  settings this launcher resolved (the source it read, then every key) and
+  exits -- so the configuration path is testable without a display.
+- *Settings are read from the first source that exists*: the =--settings=
+  snapshot the shell wrote, else the =--config= Scheme file, else the built-in
+  defaults.
+- *A save is noticed.*  The settings file is watched with Gio and re-read while
+  the program stays resident, so an edit is painted without a restart.
+- =LauncherStyle::card_css= generates the stylesheet a launcher with no shell
+  needs from its own palette, radius, opacity and font family; a =#:css= key is
+  used instead when the settings file writes its own.
+- =Launcher::set_default_mode=, so =#:default-mode= reaches the key map the
+  overlay opens with.
+- =NEWS.org=, this file.
+- A =Configuration= section in =README.org=: the file's default path, a worked
+  example, every key with its type and default, and the source order.
+
+*** Changed
+
+- The crate is 0.4.0.  Guile 3.0 development files are a build requirement.
+- *=--bus= and =--settings= are no longer required.*  They default to =bus.sock=
+  and =launcher.json= in the shell's runtime directory (=$WHELK_RUNTIME_DIR=,
+  =$XDG_RUNTIME_DIR/whelk=, or =/tmp/whelk-UID=), in the order the shell itself
+  tries them, so a launcher started by a session needs neither flag.  A shell
+  that passes both reads exactly what it read before.
+- A launcher with no snapshot and no settings file now draws its defaults with
+  a generated stylesheet, not with an empty one.
+- =--help= describes the three sources and the two new flags.
+- =cargo test= has a new harness-less test binary, =tests/config.rs=: Guile is
+  global and thread-affine, so it reads every settings file from one =main= on
+  one thread instead of libtest's worker threads.
+- =default.nix=, =guix.scm=, =manifest.scm= and a new =scripts/install.sh=
+  install the binary *and* =scheme/flit/config.scm= to
+  =<prefix>/share/guile/site/3.0/flit=, which is the first place the program
+  looks for its language.
+
+*** Verified
+
+- =cargo fmt --all= and =cargo clippy --all-targets --offline -- -D warnings=,
+  clean.
+- =cargo test --offline=: 85 tests across the library and six integration
+  binaries, plus =tests/config.rs=, which reads a complete settings file, a file
+  that says nothing (twice in one process, to prove the previous card is
+  forgotten), a broken file (an error, no panic), a file with an unknown key
+  (ignored) and a missing file, and checks the module's own defaults from
+  Scheme.
+- A headless smoke run of =./target/debug/flit --print-style --config= against a
+  full settings file, a missing one (the defaults) and a broken one (an error
+  and a non-zero exit).  Also checked: =--config= defaults to
+  =$XDG_CONFIG_HOME/flit/settings.scm=, =$FLIT_SCHEME_DIR= wins over the
+  checkout's =scheme/=, and a valid snapshot still wins over the settings file.
+- The watch, live: a launcher started with no bus and a settings file was left
+  resident, the file was broken under it, and the program reported
+  =...; the launcher keeps what it has= for the save -- once per change event --
+  and then reloaded silently when the file was valid again.
+- An installed layout under a staging prefix, with the checkout's =scheme/=
+  moved out of the way, still found =(flit config)= -- the
+  =share/guile/site/3.0= path is the one that answers.
+- Not verified: the card on screen in a full session, a Nix or Guix package
+  build, and a snapshot changing under a running launcher (the =config-changed=
+  path is unchanged from 0.3.0).

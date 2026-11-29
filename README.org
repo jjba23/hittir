@@ -6,9 +6,12 @@ A GTK4 layer-shell launcher for Wayland shells: applications, windows,
 commands, calculators, files, the web, SSH hosts, session actions, clipboard
 history and the focused application's menus, in one searchable card.
 
-This is the launcher split out of [[https://github.com/jjba23/whelk][whelk]].  WheLK remains the host: it owns the
-clipboard service, the global menu, the compositor integration and the shell
-actions.  The overlay, its modes and key map, its data and ranking live here.
+This is the launcher split out of [[https://github.com/jjba23/whelk][whelk]], and it is now a program of its own.
+The shell links none of it: it writes a snapshot of the settings, starts =flit=
+beside its control socket, and from then on the two talk over that socket.  The
+overlay, its modes and key map, its data and ranking live here; the clipboard,
+the focused application's menus and the shell's own verbs stay with the shell,
+which is the only process that owns them.
 
 * What it does
 
@@ -18,15 +21,119 @@ actions.  The overlay, its modes and key map, its data and ranking live here.
   =NoDisplay=, =Hidden= and =OnlyShowIn= handling.
 - PATH commands, Niri windows, file ranking, SSH hosts, web queries, a
   calculator and the built-in session menu.
-- Clipboard rows supplied by the host: pin, remove, undo, restore and copy.
+- Clipboard rows asked of the shell: pin, remove, undo, restore and copy.
 - Menu-item search over the focused application's menu snapshot.
 - Per-mode prefixes, a configurable default mode and a fuzzy ranking that
   prefers word starts and boundaries.
 - Resizable card, icon and font zoom, keyboard navigation and a click-outside
   close.
 
-* The host contract
+* The program
 
+The shell starts it as:
+
+#+begin_src sh
+flit --bus SOCKET --settings LAUNCHER_JSON [--mode MODE] [--menu COMMAND] [--session-menu]
+#+end_src
+
+and a session -- or a user with no shell at all -- starts it as:
+
+#+begin_src sh
+flit --config ~/.config/flit/settings.scm
+#+end_src
+
+| Flag | What it does |
+| --- | --- |
+| =--bus SOCKET= | the shell's control socket (default: =bus.sock= in the shell's runtime directory) |
+| =--settings FILE= | the snapshot the shell wrote (=launcher.json=), read once and again on every =config-changed= (default: =launcher.json= in that directory) |
+| =--config FILE= | the launcher's own Scheme settings, read when the snapshot is absent (default: =$XDG_CONFIG_HOME/flit/settings.scm=) |
+| =--mode MODE= | open the overlay in =MODE= (=app=, =run=, =calc=, =file=, =web=, =window=, =quit=, =ssh=, =clipboard=, =menuitem=, =menu=, =session=) |
+| =--menu COMMAND= | open menu mode for the rows =COMMAND= lists, through the same =WHELK_RETV= script protocol a menu module uses |
+| =--session-menu= | open the built-in session menu |
+| =--print-style= | print the settings this launcher resolved and exit, without needing a display |
+| =--version=, =--help= | print and exit, without needing a display |
+
+The settings come from the first of three sources that exists: the =--settings=
+snapshot the shell wrote, else the =--config= Scheme file, else the launcher's
+own defaults.  A snapshot wins because a shell that wrote one evaluated the same
+settings file and applied the user's overrides to it; a settings file wins over
+the defaults because that is what it is for.
+
+With none of the three opening flags the overlay stays hidden and the process
+stays resident: the shell starts a launcher on first use and must be able to
+open it later with a bus event alone.  While hidden it is a process asleep in
+the main loop, with no timer and no polling; the read thread blocks on the
+socket and wakes only when a frame arrives.
+
+Opened this way, the overlay reacts to these events:
+
+| Event | What the launcher does |
+| --- | --- |
+| =command= with =name= = =launcher= | show the overlay, in the =argument= mode when one is given |
+| =command= with =name= = =menu= | show menu mode for the command in =argument= |
+| =command= with =name= = =session-menu= | show the built-in session menu |
+| =command= with =name= = =clipboard= | show clipboard mode |
+| =config-changed= | re-read the snapshot and repaint with the new generation |
+| =clipboard-changed= | re-read the clipboard rows, if the shell ever sends one |
+| =quit= | exit |
+
+Every other verb the shell knows belongs to the shell or to another surface, so
+=flit= ignores it and stays hidden.
+
+* The bus contract
+
+The contract is the shell's, documented in its own tree
+(=docs/ipc.org= in whelk), and =src/client.rs= is a plain reading of it: one
+JSON object per line over a Unix domain socket, in both directions.
+
+#+begin_src json
+{"id":7,"method":"clipboard.rows","params":{}}
+{"id":7,"ok":true,"result":{"rows":[]}}
+{"event":"command","data":{"name":"launcher","argument":"app"}}
+#+end_src
+
+The program announces itself with =hello= and the role =launcher=, which is how
+the shell knows there is a launcher to send commands to instead of starting
+one.  It then asks, by method name:
+
+| Method | Why the launcher asks |
+| --- | --- |
+| =hello= | announce the =launcher= role and learn the shell's generation |
+| =clipboard.rows= | the rows of clipboard mode |
+| =clipboard.status= | ready, paused, or unavailable |
+| =clipboard.copy= | copy a calculator result instead of shelling out to =wl-copy= |
+| =clipboard.restore= | put a history entry back on the clipboard |
+| =clipboard.pin=, =clipboard.remove=, =clipboard.undo= | the history's own keys |
+| =menu.snapshot= | the focused application's rows, for menu-item mode |
+| =menu.activate= | run the row the user chose |
+
+The stylesheet the card wears is not asked for: it travels in the snapshot as
+=host_css=, because the shell generated it from a palette, a blur and a layer
+rule that are its business.  A theme change arrives as a new snapshot and a
+=config-changed= event, never as two programs re-deriving one card.
+
+Nothing here panics on a dead socket.  A missing shell is a named empty state
+(the clipboard says it is unavailable, the menu is empty), a request that is
+not answered in time is an error the caller draws around, and the connection is
+retried with a short backoff for as long as the program runs: a shell can
+restart under its launcher.
+
+* The snapshot
+
+=launcher.json= is decoded by =src/document.rs= into a =LauncherDocument=: the
+=LauncherStyle= the card paints with (and its =LauncherSettings= geometry) plus
+the =host_css= string.  The document names its version, and a version this
+program does not read is refused by name rather than guessed at.  Every field
+below the version is optional, and an unknown key is ignored: a newer shell may
+publish a field this version does not paint, which is no reason to leave the
+user without a launcher.
+
+A snapshot that cannot be read is reported and drawn around, not fatal: the
+shell writes a new one on its next reload and says so on the bus.
+
+* The library
+
+The crate is still a library as well, and =src/main.rs= is only one host for it.
 A host supplies clipboard history, the focused application's menus, a
 stylesheet and its theme:
 
@@ -62,33 +169,160 @@ named empty state; nothing else in the launcher depends on them.
 
 * Configuration
 
-=LauncherSettings= carries the four geometry values WheLK's settings file used
-to put on a bar: width, height, icon size and font scale.  =LauncherStyle=
-carries the palette and material the host paints the card with.  Both are plain
-values, so another shell can read them from its own configuration format.
+The launcher configures itself.  It reads its own GNU Guile Scheme file,
+=$XDG_CONFIG_HOME/flit/settings.scm= (or =--config PATH=), evaluates it with
+libguile in its own process, and paints the card the file describes.  No shell
+is involved and no JSON snapshot is needed: the same process is the reader and
+the painter.
+
+A settings file is Scheme that imports the launcher's module and says what the
+card is:
+
+#+begin_src scheme
+(use-modules (flit config))
+
+(flit! #:width 660
+       #:height 640
+       #:icon-size 24
+       #:font-scale 100
+       #:default-mode 'app
+       #:foreground "#e6e8ef"
+       #:background "rgba(18, 20, 26, 0.94)"
+       #:accent "#7aa2f7"
+       #:border-color "rgba(122, 162, 247, 0.28)"
+       #:radius 16
+       #:opacity 0.94
+       #:blur 0
+       #:shine 0
+       #:reflection 0
+       #:flare 0
+       #:font #f
+       #:font-size #f
+       #:icon-font #f)
+#+end_src
+
+Every key is optional, =#f= means "unset", and a key this program does not know
+is ignored rather than refused -- a newer settings file still loads on an older
+launcher.  A file that says nothing yields the defaults below.  A file that
+raises is reported, and the launcher keeps the card it already had.
+
+| Key | Type | Default | What it is |
+| --- | --- | --- | --- |
+| =#:width= | integer | =660= | the card's width in pixels |
+| =#:height= | integer | =640= | the card's height in pixels |
+| =#:icon-size= | integer | =24= | the row icons' pixel size |
+| =#:font-scale= | integer | =100= | the rows' text scale, in percent |
+| =#:default-mode= | symbol | ='app= | the mode the launcher opens in when nothing named one |
+| =#:foreground= | string | unset | the card's text colour |
+| =#:background= | string | unset | the card's background colour, any GTK CSS colour |
+| =#:accent= | string | unset | the accent, used for the focused row's border |
+| =#:border-color= | string | unset | the card's border colour |
+| =#:radius= | integer | =0= | the card's corner radius in pixels (never below 16) |
+| =#:opacity= | number | =1= | the card's opacity, =0= to =1= |
+| =#:blur= | integer | =0= | the background blur a compositor is asked for |
+| =#:shine= | number | =0= | the highlight across the card's top edge |
+| =#:reflection= | number | =0= | the reflection below the card |
+| =#:flare= | number | =0= | the flare behind the card |
+| =#:font= | string | unset | the card's font family |
+| =#:font-size= | string | unset | the card's base font size, as a CSS length |
+| =#:icon-font= | string | unset | the font family the icons come from |
+| =#:css= | string | unset | a stylesheet of the user's own, used instead of the generated one |
+
+The keys are the fields of =LauncherStyle= and =LauncherSettings=
+(=src/style.rs=), the two types the snapshot decoder produces, so a settings
+file and a shell's snapshot describe the same card: a key is spelled the way
+Scheme spells it, with dashes, so =#:font-size= is =LauncherStyle::font_size=
+and the snapshot's =font_size=.  =#:default-mode= is the one value that is not
+part of the style: it is the mode the launcher's key map opens with when the
+shell sends no argument.
+
+The stylesheet the shell used to generate is generated here instead: the
+palette, the radius, the opacity and the font family become CSS rules on
+=window#flit-launcher .flit= and the accent becomes the focused row's border
+(=LauncherStyle::card_css=).  =#:blur=, =#:shine=, =#:reflection= and
+=#:flare= are material values a compositor draws behind the card, so they are
+carried and not invented into declarations this program cannot keep.
+
+A save is noticed.  The settings file is watched with Gio, so an edit is read
+and painted while the process stays resident: the card takes the new geometry
+and stylesheet at once, and the rows pick up a new icon size or font scale on
+their next repaint, because a reload is not a reason to throw away the query
+someone is half-way through typing.
+
+*Where the Scheme module is found*: =$FLIT_SCHEME_DIR= if it is set, then the
+installed prefix's =share/guile/site/3.0= (the launcher's own =bin/= sibling
+directory), then the checkout's =scheme/= in a development build, then
+=/usr/share/guile/site/3.0=.  Never the working directory: a packaged launcher
+must not load whatever happens to sit beside the caller.
+
+=--settings FILE= still accepts a shell's snapshot, and a snapshot still wins:
+the shell evaluated the same file and applied the user's GUI overrides to it.
+The snapshot is decoded by =document.rs=, the settings file by =settings.rs=,
+and both produce the same =LauncherDocument=.
+
+=--print-style= is the settings path made checkable without a display:
+
+#+begin_src sh
+flit --print-style --config ~/.config/flit/settings.scm
+#+end_src
+
+#+begin_src sh
+source: config /home/joe/.config/flit/settings.scm
+width: 660
+height: 640
+icon-size: 24
+font-scale: 100
+default-mode: app
+foreground: #e6e8ef
+...
+#+end_src
+
+* What is not on the bus yet
+
+*The focused application's menu snapshot is served empty by the shell.*  The
+producer chain (GTK menus, DBusMenu, AT-SPI, the desktop-entry fallback) lives
+with the bar, which owns the AT-SPI connection, so =menu.snapshot= answers
+={"app_name":"","rows":[]}= and =menu.activate= refuses.  Menu-item mode
+therefore opens and shows its named empty state.  This program already decodes
+the full shape (=app_name=, and =id=, =label=, =path= and =accel= per row), so
+the day the shell serves it, nothing here has to change.
 
 * Build and test
 
-GTK4, =gtk4-layer-shell=, =gdk-pixbuf= and =pkg-config= are needed.
+GTK4, =gtk4-layer-shell=, =gdk-pixbuf=, =pkg-config= and the GNU Guile 3.0
+development files (=guile-3.0.pc=) are needed.  Guile is linked, not shelled
+out to: =build.rs= probes it with pkg-config and =src/guile/sys.rs= is the
+audited C boundary.
 
 #+begin_src sh
 cargo build
 cargo test
 cargo fmt --check
+cargo clippy --all-targets -- -D warnings
 #+end_src
 
-The tests cover geometry, the key map, fuzzy ranking, the calculator, desktop
-entries, PATH commands, SSH hosts, Niri windows, file ranking and the session
-menu without a display.  The card itself needs a Wayland session; WheLK is the
-intended host.
+Most of the tests need no display: geometry, the key map, fuzzy ranking, the
+calculator, desktop entries, PATH commands, SSH hosts, Niri windows, file
+ranking, the session menu, the snapshot decoder, the settings language, and the
+bus client, which plays a fake shell on a real Unix socket in a temporary
+directory.  The card itself needs a Wayland session; WheLK is the intended host.
+
+=tests/config.rs= runs with =harness = false= because Guile is global and
+thread-affine: it reads a complete settings file, a file that says nothing, a
+broken one and one with an unknown key, all from one =main= on one thread.
 
 * Install
 
-The project is a library.  Its host builds it and installs the host's binary;
-=default.nix=, =guix.scm= and =manifest.scm= provide the standalone Nix and Guix
-packages and the development shell.  WheLK carries a pinned source snapshot
-under =rust/vendor/flit=, so a release tarball builds offline without
-a sibling checkout.
+=flit= is the binary; the library ships beside it for another host to reuse.
+The settings language is installed where Guile looks for it,
+=<prefix>/share/guile/site/3.0/flit/config.scm=, which is also the first place
+the program itself looks, so a packaged launcher needs no =FLIT_SCHEME_DIR=.
+=default.nix=, =guix.scm=, =manifest.scm= and =scripts/install.sh= provide the
+standalone Nix and Guix packages, the development shell and a plain install:
+
+#+begin_src sh
+scripts/install.sh --prefix ~/.local
+#+end_src
 
 The Guix package needs Rust 1.92:
 #+begin_src sh
@@ -99,11 +333,18 @@ guix time-machine --channels=channels.scm -- build -f guix.scm
 
 | Path | What lives there |
 | --- | --- |
+| =src/main.rs= | the =flit= program: the flags, the GTK application and the host the shell talks to |
+| =src/client.rs= | the control bus: =hello=, requests with ids, events, reconnect |
+| =src/document.rs= | the =launcher.json= decoder and the versions it refuses |
+| =src/settings.rs= | the launcher's own Scheme settings: the path, the load paths and the reader |
+| =src/guile.rs=, =src/guile/sys.rs= | the libguile runtime and the audited C boundary under it |
+| =scheme/flit/config.scm= | =(flit config)=: =flit!=, =(flit-style->alist)= and the defaults |
 | =src/launcherpanel.rs= | the GTK overlay, modes, selection and actions |
 | =src/launcherdata.rs= | desktop, command, SSH, window and menu data |
 | =src/launcherkeys.rs= | the mode map and prefixes |
 | =src/launcher.rs= | geometry, clamping and surface placement |
 | =src/fuzzy.rs=, =src/calc.rs=, =src/filesearch.rs= | ranking, arithmetic and file matching |
+| =src/json.rs= | the JSON reader and writer the bus frames are made of |
 | =src/host.rs=, =src/style.rs= | the host boundary and the launcher's own values |
 
 * License
