@@ -1,0 +1,10 @@
+hittir (0.6.0-1) unstable; urgency=medium
+
+  * Initial packaging.  The package installs the launcher, the (hittir config)
+    settings language, the README and the licence.
+  * Clipboard history is delegated, not depended on: the mode reports itself
+    unavailable without cliphist and wl-clipboard, and the package recommends
+    wl-clipboard rather than requiring it, so a user who does not want the mode
+    does not install a clipboard manager for it.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 29 Nov 2026 13:16:00 +0100

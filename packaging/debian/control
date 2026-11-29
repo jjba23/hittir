@@ -1,0 +1,33 @@
+Source: hittir
+Section: x11
+Priority: optional
+Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cargo,
+               rustc,
+               pkg-config,
+               libgtk-4-dev,
+               libgtk4-layer-shell-dev,
+               libgdk-pixbuf-2.0-dev,
+               guile-3.0-dev,
+               libwayland-dev,
+               libglib2.0-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/jjba23/hittir
+Rules-Requires-Root: no
+
+Package: hittir
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, guile-3.0
+Recommends: wl-clipboard, xdg-utils
+Description: searchable launcher for Wayland, configured in GNU Guile Scheme
+ hittir puts one card where the pointer or the session points it and searches
+ applications, $PATH commands, windows, files, SSH hosts, web queries,
+ arithmetic and a session menu from a single field.
+ .
+ Its modes, ranking, placement and stylesheet are described in a GNU Guile
+ Scheme settings file that hittir evaluates itself with libguile, and a row runs
+ exactly the program the settings name.  It is a program, not a shell plugin:
+ it reads no snapshot, owns no bus name and needs no daemon behind it.
+ Clipboard mode is delegated to cliphist and wl-clipboard and reports itself
+ unavailable when they are not installed.

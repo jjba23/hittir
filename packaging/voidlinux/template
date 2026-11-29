@@ -1,0 +1,44 @@
+# Template file for 'hittir'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# hittir draws one searchable card on a layer-shell surface and reads its own
+# Scheme settings, so the package needs the GTK stack, gdk-pixbuf (icons in the
+# rows), Guile and the Wayland client libraries.  Nothing about it is a service:
+# it is started per card or kept resident, and Void needs no session manager for
+# either.
+#
+# Its clipboard mode is delegation, not a dependency: the mode answers
+# "unavailable" unless cliphist and wl-clipboard are on $PATH, so a user who
+# wants it installs those two and a user who does not is not made to.
+#
+# Copy this file to void-packages/srcpkgs/hittir/template, fill the checksum
+# with `xgensum -i hittir`, then `./xbps-src pkg hittir`.  A template cannot hold
+# the checksum of the archive that would contain it, so it stays empty until the
+# release that ships this directory is tagged.
+pkgname=hittir
+version=0.6.0
+revision=1
+build_style=cargo
+hostmakedepends="pkg-config"
+makedepends="gtk4-devel gtk4-layer-shell-devel gdk-pixbuf-devel guile-devel wayland-devel"
+depends="gtk4 gtk4-layer-shell gdk-pixbuf guile xdg-utils"
+short_desc="Searchable launcher for Wayland, written in Rust, GTK4 and GNU Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/hittir"
+changelog="https://raw.githubusercontent.com/jjba23/hittir/trunk/NEWS.org"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=
+
+do_install() {
+	# scripts/install.sh stages the binary, the (hittir config) settings
+	# language, the README and the licence: the same tree the Guix and Nix
+	# recipes install.  The cargo build style compiles into
+	# target/$RUST_TARGET/release, and --binary names that binary so nothing
+	# is compiled twice.  The documents and the licence arrive with it, so
+	# vdoc and vlicense would only copy the same bytes.
+	scripts/install.sh --prefix=/usr --destdir="${DESTDIR}" \
+		--binary="target/${RUST_TARGET}/release/${pkgname}"
+}

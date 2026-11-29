@@ -227,6 +227,128 @@ nix-build default.nix          # -> ./result/bin/hittir
 guix shell -m manifest.scm
 #+end_src
 
+*** Debian and Ubuntu
+
+=packaging/debian= is a debhelper source package over the same tree.  dpkg
+expects its rules in =./debian=, so the build links that directory into the root
+for as long as it takes:
+
+#+begin_src sh
+sudo apt install build-essential cargo rustc pkg-config libgtk-4-dev \
+                 libgtk4-layer-shell-dev libgdk-pixbuf-2.0-dev guile-3.0-dev \
+                 libwayland-dev
+
+ln -s packaging/debian debian
+dpkg-buildpackage -b -uc -us          # -> ../hittir_0.6.0-1_amd64.deb
+rm debian
+
+sudo apt install ../hittir_0.6.0-1_amd64.deb
+#+end_src
+
+Two build-time caveats, both about the toolchain rather than about hittir: the
+crate needs Rust 1.92 (edition 2024), so a release whose =rustc= is older needs
+a newer one, and =cargo build= wants the crates.io registry, which a hermetic
+package build reaches only after =cargo vendor= and a =.cargo/config.toml=
+source replacement (then add =--offline= to the cargo commands in
+=packaging/debian/rules=).
+
+The package recommends =wl-clipboard= for the clipboard mode and =xdg-utils= for
+the rows that open a file.  Neither is required: a row that needs a program the
+machine does not have says so and the card keeps drawing.
+
+*** Void Linux
+
+=packaging/voidlinux/template= is the =xbps-src= recipe:
+
+#+begin_src sh
+cp packaging/voidlinux/template ~/void-packages/srcpkgs/hittir/template
+cd ~/void-packages
+xgensum -i hittir            # writes the checksum of the release tarball
+./xbps-src pkg hittir
+xi -f hittir                 # as root
+#+end_src
+
+Nothing in hittir asks for a session manager, so Void's lack of systemd changes
+nothing: the session menu's power verbs try =loginctl= first, then =systemctl=,
+then the plain =reboot= and =poweroff= commands, and each missing step is
+skipped.  Clipboard mode is the same delegation on Void as everywhere else —
+install =cliphist= and =wl-clipboard= if you want it.
+
+*** Arch Linux
+
+=packaging/arch/PKGBUILD= builds the same tree with the same installer.  Copy it
+to a scratch directory first: =makepkg= writes =src/=, =pkg/= and the package
+beside the PKGBUILD.
+
+#+begin_src sh
+mkdir -p /tmp/hittir-arch && cp packaging/arch/PKGBUILD /tmp/hittir-arch/
+cd /tmp/hittir-arch
+updpkgsums          # fills the checksum of the release tarball
+makepkg -si         # build, then install with pacman
+#+end_src
+
+=wl-clipboard=, =cliphist= and =xdg-utils= are =optdepends=: the rows that use
+them say so, and the card keeps drawing without them.
+
+*** openSUSE and Fedora (an RPM)
+
+=packaging/opensuse/hittir.spec= is a plain RPM spec, with the rpmlint filters
+and the OBS =_service= beside it.  Locally, =rpmbuild= wants the archive in its
+own source directory:
+
+#+begin_src sh
+topdir=$(mktemp -d)
+mkdir -p "$topdir/SOURCES"
+git archive --format=tar.gz --prefix=hittir-0.6.0/ \
+    -o "$topdir/SOURCES/hittir-0.6.0.tar.gz" HEAD
+rpmbuild -bb --define "_topdir $topdir" packaging/opensuse/hittir.spec
+#+end_src
+
+On the [[https://build.opensuse.org][Open Build Service]] the =_service= does
+that step from the =trunk= tag, so nothing has to be packed by hand.  The spec
+is portable to Fedora — the build requirements are all =pkgconfig(...)= names.
+
+An OBS build has no network, so a build that would fetch crates.io vendors the
+registry first (the =cargo_vendor= service) and adds =--offline=.
+
+*** Testing the packages on each distribution
+
+=scripts/distro-build.sh= builds every recipe in its own distribution, in a
+container, and installs the result the way that distribution installs one:
+
+#+begin_src sh
+scripts/distro-build.sh --list                 # debian ubuntu fedora opensuse arch void
+scripts/distro-build.sh                        # all six, one after another
+scripts/distro-build.sh --distro arch --distro debian
+#+end_src
+
+It needs =podman= or =docker= and nothing else: the toolchain, the build inputs
+and the runtime libraries are installed inside the image.  A run copies the
+working tree in -- not the tag -- so what is tested is what is about to be
+committed, and then:
+
+| Distribution    | What the run does                                                            |
+|-----------------+------------------------------------------------------------------------------|
+| Debian, Ubuntu  | =dpkg-buildpackage= from =packaging/debian=, then =apt install= of the result |
+| Fedora, openSUSE | =rpmbuild -bb= of =packaging/opensuse/hittir.spec=, then the distro's install  |
+| Arch            | =makepkg= of =packaging/arch/PKGBUILD= as an unprivileged user, then =pacman -U= |
+| Void            | the template's own build and install steps, with the packages it declares    |
+
+The last step is always the same: the installed =hittir= answers its headless
+checks -- =--version= and =--print-style= -- with no display
+and no compositor, which fails if the package did not carry its Scheme modules.
+Scheme modules.  Everything a run keeps is under =dist/containers/<distro>/=:
+the script that ran (=run.sh=), its log (=build.log=) and the package it built
+(=artifacts/=).
+
+#+begin_note
+Void is the one replay rather than a real =xbps-src= run: that needs a
+void-packages checkout of a gigabyte and a half, and a template gets the
+dependency names and the staging path wrong far more often than anything else.
+The run installs exactly the packages the template's =depends= names, so a wrong
+name fails here.
+#+end_note
+
 *** Plain install, no package manager
 
 =scripts/install.sh= builds and installs under a prefix, and understands
@@ -237,6 +359,7 @@ scripts/install.sh --prefix ~/.local          # build (release) and install
 scripts/install.sh --prefix /usr/local        # system-wide, needs root
 scripts/install.sh --debug --no-build         # reuse target/debug/hittir
 DESTDIR=/tmp/stage scripts/install.sh --prefix /usr/local --no-build
+scripts/install.sh --binary target/release/hittir --prefix /usr/local
 #+end_src
 
 The install is deliberately boring: =bin/hittir=, the settings language at
@@ -816,6 +939,8 @@ already exports, so an existing setup keeps working.
 | =src/power.rs=                        | the session menu's power chains                                          |
 | =src/command.rs=                      | running a command line and reading what it prints                        |
 | =docs/hittir.svg=, =docs/banner.svg=  | the mark and the banner this README opens with                           |
+| =packaging/= | the Debian, Void Linux, Arch and openSUSE recipes                 |
+| =scripts/install.sh=                  | the one staging path the recipes and a manual install both use           |
 
 ** Build and test
 

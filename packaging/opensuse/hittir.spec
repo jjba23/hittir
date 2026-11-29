@@ -1,0 +1,87 @@
+#
+# spec file for package hittir
+#
+# Copyright (c) 2026 SUSE LLC and contributors
+#
+# All modifications and additions to the file contributed by third parties
+# remain the property of their copyright owners, unless otherwise agreed
+# upon. The license for this file, and modifications and additions to the
+# file, is the same license as for the pristine package itself (unless the
+# license for the pristine package is not an Open Source License, in which
+# case the license is the MIT License). An "Open Source License" is a
+# license that conforms to the Open Source Definition (Version 1.9)
+# published by the Open Source Initiative.
+
+# Please submit bugfixes or comments via http://bugs.opensuse.org/
+#
+
+Name:           hittir
+Version:        0.6.0
+Release:        0
+Summary:        Searchable launcher for Wayland, written in Rust, GTK4 and GNU Guile Scheme
+License:        MIT
+URL:            https://github.com/jjba23/hittir
+Source0:        %{name}-%{version}.tar.gz
+BuildRequires:  cargo
+BuildRequires:  gcc
+BuildRequires:  pkgconfig
+BuildRequires:  pkgconfig(gdk-pixbuf-2.0)
+BuildRequires:  pkgconfig(glib-2.0)
+BuildRequires:  pkgconfig(gtk4)
+BuildRequires:  pkgconfig(gtk4-layer-shell-0)
+BuildRequires:  pkgconfig(guile-3.0)
+BuildRequires:  rust
+Requires:       gdk-pixbuf
+Requires:       gtk4
+Requires:       gtk4-layer-shell
+Requires:       guile
+Requires:       hicolor-icon-theme
+
+%description
+hittir puts one card where the pointer or the session points it and searches
+applications, $PATH commands, windows, files, SSH hosts, web queries,
+arithmetic and a session menu from a single field.
+
+Its modes, ranking, placement and stylesheet are described in a GNU Guile
+Scheme settings file that hittir evaluates itself with libguile, and a row runs
+exactly the program the settings name.  It is a program, not a shell plugin: it
+reads no snapshot, owns no bus name and needs no daemon behind it.  Clipboard
+mode is delegated to cliphist and wl-clipboard and reports itself unavailable
+when they are not installed.
+
+%prep
+%autosetup
+
+%build
+cd %{name}-%{version}
+
+# `cargo build' fetches crates.io, which an OBS build cannot reach: vendor the
+# registry (the cargo_vendor service, or cargo vendor plus a .cargo/config.toml
+# source replacement) and add --offline to this command and to %check.
+cargo build --release --locked --bin hittir
+
+%check
+cd %{name}-%{version}
+
+cargo test --locked
+
+%install
+cd %{name}-%{version}
+
+# One installer for every recipe: scripts/install.sh stages the binary, the
+# (hittir config) settings language, the README and the licence.
+scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
+
+%files
+%license %{_datadir}/licenses/%{name}/LICENSE
+%{_datadir}/doc/%{name}
+%{_bindir}/hittir
+%dir %{_datadir}/guile
+%dir %{_datadir}/guile/site
+%dir %{_datadir}/guile/site/3.0
+%{_datadir}/guile/site/3.0/hittir
+
+%changelog
+* Sun Nov 29 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.6.0
+- Initial package: the launcher and the (hittir config) settings language,
+  staged by scripts/install.sh

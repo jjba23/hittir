@@ -1,0 +1,69 @@
+# hittir -- a searchable launcher overlay for GTK4 Wayland shells
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+# Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+pkgname=hittir
+pkgver=0.6.0
+pkgrel=1
+pkgdesc="Searchable launcher for Wayland, written in Rust, GTK4 and GNU Guile Scheme"
+arch=('x86_64' 'aarch64')
+url="https://github.com/jjba23/hittir"
+license=('MIT')
+
+depends=(
+  'gdk-pixbuf2'
+  'glib2'
+  'gtk4'
+  'gtk4-layer-shell'
+  'guile'
+  'hicolor-icon-theme'
+  'wayland'
+)
+
+makedepends=(
+  'cargo'
+  'pkgconf'
+  'rust'
+)
+
+# Clipboard history is delegation, not a dependency: the mode says it is
+# unavailable when the two programs are missing, and a user who does not want it
+# installs neither.
+optdepends=(
+  'wl-clipboard: copying a clipboard row (wl-copy)'
+  'cliphist: clipboard history rows'
+  'xdg-utils: opening a file row'
+)
+
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+# A tarball cannot carry the checksum of itself: run `updpkgsums' in this
+# directory once the release that ships this PKGBUILD is tagged, and commit what
+# it writes.  SKIP is a placeholder until then, not a policy.
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  # `cargo build' fetches crates.io.  A hermetic build vendors the registry
+  # first (cargo vendor, plus a .cargo/config.toml source replacement) and adds
+  # --offline here.
+  cargo build --locked --release --bin hittir
+}
+
+check() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  # Geometry, ranking, the mode map and the settings language are tested with
+  # no display; the clipboard tests run against fake cliphist and wl-copy.
+  cargo test --locked
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  # One installer for every recipe: scripts/install.sh stages the binary, the
+  # (hittir config) settings language, the README and the licence.
+  scripts/install.sh --prefix /usr --destdir "$pkgdir" --no-build
+}
