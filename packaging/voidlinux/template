@@ -30,7 +30,7 @@ license="MIT"
 homepage="https://github.com/jjba23/hittir"
 changelog="https://raw.githubusercontent.com/jjba23/hittir/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=
+checksum=dd3f7977b1891511bc9ff37978359c02f588a23b77f17fb4ebd2e48ea65b1e51
 
 do_install() {
 	# scripts/install.sh stages the binary, the (hittir config) settings
