@@ -14,16 +14,8 @@ hosts, arithmetic, clipboard history and the session menu -- all in one card
 that you configure in Scheme.
 #+end_quote
 
-- [[https://img.shields.io/badge/license-MIT-7aa2f7.svg?style=flat-square][file:https://img.shields.io/badge/license-MIT-7aa2f7.svg?style=flat-square]]
-  [[https://img.shields.io/badge/version-0.6.3-7aa2f7.svg?style=flat-square][file:https://img.shields.io/badge/version-0.6.3-7aa2f7.svg?style=flat-square]]
-  [[https://img.shields.io/badge/tests-99_passing-4c9a6a.svg?style=flat-square][file:https://img.shields.io/badge/tests-99_passing-4c9a6a.svg?style=flat-square]]
-  [[https://img.shields.io/badge/rust-1.92+-b7410e.svg?style=flat-square][file:https://img.shields.io/badge/rust-1.92+-b7410e.svg?style=flat-square]]
-- [[https://img.shields.io/badge/gtk-4.18+-4a86cf.svg?style=flat-square][file:https://img.shields.io/badge/gtk-4.18+-4a86cf.svg?style=flat-square]]
-  [[https://img.shields.io/badge/guile-3.0-c9a227.svg?style=flat-square][file:https://img.shields.io/badge/guile-3.0-c9a227.svg?style=flat-square]]
-  [[https://img.shields.io/badge/wayland-layer--shell-6b7280.svg?style=flat-square][file:https://img.shields.io/badge/wayland-layer--shell-6b7280.svg?style=flat-square]]
-  [[https://img.shields.io/badge/guix-package-3f6a9a.svg?style=flat-square][file:https://img.shields.io/badge/guix-package-3f6a9a.svg?style=flat-square]]
-  [[https://img.shields.io/badge/nix-package-5277c3.svg?style=flat-square][file:https://img.shields.io/badge/nix-package-5277c3.svg?style=flat-square]]
-  [[https://img.shields.io/badge/PRs-welcome-7aa2f7.svg?style=flat-square][file:https://img.shields.io/badge/PRs-welcome-7aa2f7.svg?style=flat-square]]
+[[./badges/license-mit.svg]] [[./badges/version-0.6.3.svg]] [[./badges/tests-99-passing.svg]] [[./badges/rust-1.92+.svg]] [[./badges/gtk-4.18+.svg]]
+[[./badges/guile-3.0.svg]] [[./badges/wayland-layer-shell.svg]] [[./badges/guix-package.svg]] [[./badges/nix-package.svg]] [[./badges/prs-welcome.svg]]
 
 (hittir is pronounced something like /ˈhɪt.tɪr/; it is Old Norse for *finder*,
 which is the whole job description. The badges above are honest static badges:
