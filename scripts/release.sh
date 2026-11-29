@@ -78,7 +78,9 @@ publish() {
   mkdir -p dist
   tarball="dist/${name}-${version}.tar.gz"
   git archive --format=tar.gz --prefix="${name}-${version}/" -o "$tarball" HEAD
-  sha256sum "$tarball" >"${tarball}.sha256"
+  # The checksum names the file, not the path it was written to: `sha256sum -c`
+  # in the directory someone downloaded the two assets into has to work.
+  (cd dist && sha256sum "${name}-${version}.tar.gz" >"${name}-${version}.tar.gz.sha256")
   git tag -a "v${version}" -m "$(git log -1 --format=%s)"
   git push origin "$(git branch --show-current)"
   git push origin "v${version}"
