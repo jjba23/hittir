@@ -256,7 +256,7 @@ This release did not invent its comparisons; it answered them.
 | tofi     | Includes resolved against the including file, with a cycle refused by name |
 | walker   | The reminder that a launcher is a set of providers; hittir's ten modes are its fixed provider list |
 
-hittir 0.7.0 adds: composable `hittir!` calls, eight palettes, `hittir-include`,
+hittir 0.8.0's settings language has: composable `hittir!` calls, eight palettes, `hittir-include`,
 `(hittir-diagnostics)`, `--check-config`, `--dump-default-config`,
 `#:anchor`/`#:margin`, `#:result-limit`/`#:app-limit`, `#:web-search`,
 `#:terminal` and `#:prefixes`.

@@ -9,7 +9,9 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 *[Unreleased]
 
-** Library
+** v0.8.0 (2026-11-30)
+
+*** Library
 
 - *`LauncherStyle` is now two parts.* `appearance` holds the palette, material
   and typography; `behaviour` holds the geometry, placement, list limits, web
@@ -39,6 +41,9 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
   key proves each one reaches its own field, and the Scheme alist receives the
   same treatment.  A key with no destination is a test failure, not a silently
   dropped field.
+
+*** Fixed
+
 - Centre a card on its measured width, not on the width setting.  The footer
   needs 421px at the minimum, so a 360px request used to draw a 421px card
   shifted right; the surface now measures the card first.
@@ -48,9 +53,12 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
   anchored from the bottom margin, which asks for the placement arithmetic's
   top/centre/bottom gap; a compositor may still reserve edge space and clamp
   the surface to its usable area.
-- Verified: 132 tests; `--dump-default-config`, `--print-style` and
-  `--check-config` produce byte-identical output to v0.7.0 on a settings file
-  that names every key.
+
+*** Verified
+
+- 132 tests; `--dump-default-config`, `--print-style` and `--check-config`
+  produce byte-identical output to v0.7.0 on a settings file that names every
+  key.
 
 ** v0.7.0 (2026-11-30)
 
