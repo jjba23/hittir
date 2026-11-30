@@ -19,7 +19,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::document::LauncherDocument;
-use crate::guile::{Guile, GuileError, scheme_string_literal};
+use crate::guile::{Guile, GuileError};
 use crate::style::{self, LauncherStyle, SchemeValue};
 
 /// The settings file a launcher reads when no path is given.
@@ -153,11 +153,21 @@ pub fn default_document() -> LauncherDocument {
 /// the manual.  It is a real settings file: reading it back yields
 /// [`LauncherStyle::default_style`].
 pub fn default_config_source() -> String {
-    let style = LauncherStyle::default_style();
-    let text = |value: &Option<String>| match value {
-        Some(value) => scheme_string_literal(value),
-        None => "#f".to_owned(),
-    };
+    let mut keys = String::new();
+
+    for spec in style::key_specs() {
+        if spec.scheme == "prefixes" {
+            keys.push_str(
+                " ;; A prefix map names only the modes it changes; `\"\"' disables one.\n",
+            );
+        }
+
+        keys.push_str(&format!(
+            " #:{} {}\n",
+            spec.scheme,
+            starter_value(spec.default)
+        ));
+    }
 
     format!(
         "\
@@ -180,61 +190,21 @@ pub fn default_config_source() -> String {
 (use-modules (hittir config))
 
 (hittir!
- #:width {width}
- #:height {height}
- #:icon-size {icon_size}
- #:font-scale {font_scale}
- #:default-mode '{default_mode}
- #:foreground {foreground}
- #:background {background}
- #:accent {accent}
- #:border-color {border_color}
- #:radius {radius}
- #:opacity {opacity}
- #:blur {blur}
- #:shine {shine}
- #:reflection {reflection}
- #:flare {flare}
- #:font {font}
- #:font-size {font_size}
- #:icon-font {icon_font}
- #:css {css}
- #:anchor '{anchor}
- #:margin {margin}
- #:result-limit {result_limit}
- #:app-limit {app_limit}
- #:web-search {web_search}
- #:terminal {terminal}
- ;; A prefix map names only the modes it changes; `\"\"' disables one.
- #:prefixes {prefixes})
+{})
 ",
-        width = style.settings.width,
-        height = style.settings.height,
-        icon_size = style.settings.icon_size,
-        font_scale = style.settings.font_scale,
-        default_mode = "app",
-        foreground = text(&style.foreground),
-        background = text(&style.background),
-        accent = text(&style.accent),
-        border_color = text(&style.border_color),
-        radius = style.radius,
-        opacity = style.opacity,
-        blur = style.blur,
-        shine = style.shine,
-        reflection = style.reflection,
-        flare = style.flare,
-        font = text(&style.font),
-        font_size = text(&style.font_size),
-        icon_font = text(&style.icon_font),
-        css = text(&style.css),
-        anchor = style.anchor.name(),
-        margin = style.margin,
-        result_limit = style.result_limit,
-        app_limit = style.app_limit,
-        web_search = text(&style.web_search),
-        terminal = text(&style.terminal),
-        prefixes = "#f",
+        keys.trim_end()
     )
+}
+
+/// One table default written the way the Scheme module reads it.
+fn starter_value(default: style::DefaultValue) -> String {
+    match default {
+        style::DefaultValue::Integer(value) => value.to_string(),
+        style::DefaultValue::Number(value) if value.fract() == 0.0 => (value as i64).to_string(),
+        style::DefaultValue::Number(value) => value.to_string(),
+        style::DefaultValue::Symbol(value) => format!("'{value}"),
+        style::DefaultValue::Unset => "#f".to_owned(),
+    }
 }
 
 /// The snapshot shape the rest of the program already knows, built from a
@@ -244,7 +214,7 @@ pub fn default_config_source() -> String {
 /// otherwise the palette becomes the small sheet [`LauncherStyle::card_css`]
 /// can write, because without a shell there is no other program to generate it.
 fn document_for(style: LauncherStyle) -> LauncherDocument {
-    let host_css = match &style.css {
+    let host_css = match &style.appearance.css {
         Some(css) => css.clone(),
         None => style.card_css(&style::widget_id("launcher")),
     };
@@ -272,7 +242,7 @@ mod tests {
         let document = default_document();
 
         assert_eq!(document.style, LauncherStyle::default_style());
-        assert_eq!(document.style.settings.width, 660);
+        assert_eq!(document.style.behaviour.settings.width, 660);
         assert!(document.host_css.contains("window#hittir-launcher .hittir"));
         // A card is a card: the default radius is the smallest one drawn.
         assert!(document.host_css.contains("border-radius: 16px;"));
@@ -281,7 +251,10 @@ mod tests {
     #[test]
     fn a_settings_stylesheet_wins_over_the_generated_one() {
         let style = LauncherStyle {
-            css: Some(".hittir { color: red; }".to_owned()),
+            appearance: crate::style::Appearance {
+                css: Some(".hittir { color: red; }".to_owned()),
+                ..crate::style::Appearance::default()
+            },
             ..LauncherStyle::default_style()
         };
         let document = document_for(style);

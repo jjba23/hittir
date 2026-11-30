@@ -26,6 +26,9 @@ pub const MODES: [&str; 10] = [
 
 const DEFAULT_PREFIXES: [&str; 10] = ["", "@", ">", "=", "/", "?", "%", "!", ";", ":"];
 
+/// The mode `hittir` opens in when nothing else names one.
+pub const DEFAULT_MODE: &str = "app";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LauncherKeys {
     default_mode: String,
@@ -43,7 +46,7 @@ impl LauncherKeys {
     /// --launcher` opens with.
     pub fn new() -> Self {
         Self {
-            default_mode: "app".to_owned(),
+            default_mode: DEFAULT_MODE.to_owned(),
             prefixes: DEFAULT_PREFIXES
                 .iter()
                 .map(|prefix| (*prefix).to_owned())
@@ -75,7 +78,7 @@ impl LauncherKeys {
 
     pub fn default_mode(&self) -> &str {
         if self.default_mode.is_empty() {
-            "app"
+            DEFAULT_MODE
         } else {
             &self.default_mode
         }
@@ -126,6 +129,31 @@ impl LauncherKeys {
             .unwrap_or(DEFAULT_PREFIXES[index])
     }
 
+    /// The footer line for this map.
+    ///
+    /// A hint that lists `>` for run while the file has moved run to `:` is
+    /// worse than no hint at all, so the line is built from the prefixes this
+    /// map actually has, and a prefix that is disabled loses its entry.
+    pub fn hint(&self) -> String {
+        // The mode list has one owner (`MODES`), so a mode added there appears
+        // in the footer without a second edit here.  Only the words differ: a
+        // footer says "files" where a mode is called `file`.
+        let parts: Vec<String> = MODES
+            .iter()
+            .filter_map(|mode| {
+                let prefix = self.prefix(mode);
+
+                (!prefix.is_empty()).then(|| format!("{prefix} {}", mode_label(mode)))
+            })
+            .collect();
+
+        if parts.is_empty() {
+            "Tab completes   ·   Esc closes".to_owned()
+        } else {
+            format!("{}   ·   Tab completes   ·   Esc closes", parts.join("   "))
+        }
+    }
+
     /// The mode a prefix selects, with the text after the prefix.  An empty
     /// prefix is a disabled one: `app` has no key of its own.
     pub fn mode_for_text<'a>(&self, text: &'a str) -> Option<(&'static str, &'a str)> {
@@ -150,5 +178,16 @@ impl LauncherKeys {
         }
 
         best.map(|(mode, length)| (mode, &text[length..]))
+    }
+}
+
+/// The footer's word for a mode.
+fn mode_label(mode: &str) -> &str {
+    match mode {
+        "file" => "files",
+        "window" => "windows",
+        "quit" => "close",
+        "menuitem" => "menu items",
+        other => other,
     }
 }

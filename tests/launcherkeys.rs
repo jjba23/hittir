@@ -10,6 +10,17 @@
 use hittir::launcherkeys::LauncherKeys;
 
 #[test]
+fn the_hint_is_the_built_in_map_in_order() {
+    // This is the line the card shows on a fresh settings file.  It pins the
+    // order and wording of the rebuilt hint, not just the presence of a few
+    // entries.
+    assert_eq!(
+        LauncherKeys::new().hint(),
+        "@ windows   > run   = calc   / files   ? web   % ssh   ! close   ; clipboard   : menu items   ·   Tab completes   ·   Esc closes"
+    );
+}
+
+#[test]
 fn the_built_in_map_selects_each_mode() {
     let keys = LauncherKeys::new();
 
@@ -95,4 +106,22 @@ fn a_settings_map_changes_only_the_modes_it_names() {
     keys.apply_prefixes(None);
     assert_eq!(keys.mode_for_text("/etc"), Some(("file", "etc")));
     assert_eq!(keys.prefix("window"), "@");
+}
+
+#[test]
+fn the_hint_is_worded_from_the_live_map() {
+    let mut keys = LauncherKeys::new();
+
+    assert!(keys.hint().contains("@ windows"));
+    assert!(keys.hint().contains(": menu items"));
+    assert!(keys.hint().contains("Esc closes"));
+
+    keys.set_prefix("run", ":");
+    keys.set_prefix("ssh", "");
+    let hint = keys.hint();
+
+    assert!(hint.contains(": run"), "{hint}");
+    assert!(hint.contains("? web"), "{hint}");
+    assert!(!hint.contains("% ssh"), "{hint}");
+    assert!(!hint.contains("> run"), "{hint}");
 }

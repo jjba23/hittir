@@ -14,12 +14,12 @@ hosts, arithmetic, clipboard history and the session menu -- all in one card
 that you configure in Scheme.
 #+end_quote
 
-[[./badges/license-mit.svg]] [[./badges/version-0.7.0.svg]] [[./badges/tests-115-passing.svg]] [[./badges/rust-1.92+.svg]] [[./badges/gtk-4.18+.svg]]
+[[./badges/license-mit.svg]] [[./badges/version-0.7.0.svg]] [[./badges/tests-132-passing.svg]] [[./badges/rust-1.92+.svg]] [[./badges/gtk-4.18+.svg]]
 [[./badges/guile-3.0.svg]] [[./badges/wayland-layer-shell.svg]] [[./badges/guix-package.svg]] [[./badges/nix-package.svg]] [[./badges/prs-welcome.svg]]
 
 (hittir is pronounced something like /ˈhɪt.tɪr/; it is Old Norse for *finder*,
 which is the whole job description. The badges above are honest static badges:
-there is no CI pipeline to point at, just ~115 tests you can run yourself in one
+there is no CI pipeline to point at, just ~132 tests you can run yourself in one
 command -- see [[*Build and test][Build and test]].)
 
 ** What is hittir?
@@ -77,7 +77,8 @@ feature, including a section on where hittir is deliberately behind.
   of a fullscreen transparent window, so a compositor blur covers *what is
   drawn* and not the whole output. A blurred output would otherwise re-blur on
   every keystroke and every caret blink.
-- The card is centred horizontally and hung 120 px below the output's top edge.
+- The card is centred horizontally and hung 120 px below the output's top edge;
+  a compositor that reserves a top panel keeps it clear of that panel.
 - Resizable with the grip in the footer, and closable by clicking outside it.
 - Icon zoom (16-64 px) and text zoom (75-200 %) from the footer buttons or from
   the settings file.
@@ -468,10 +469,10 @@ None of those three needs a display, a settings file or a compositor.
 
 The card opens in a mode. You can pick the mode before it opens (=--mode=), or
 change it from inside by typing the mode's *prefix* as the first character of
-the entry. The footer always shows the hint bar:
+the entry. The card always shows the hint bar:
 
 #+begin_src text
-> run   = calc   / files   ? web   @ windows   % ssh   ! close   ; clipboard   : menu items   ·   Tab completes   ·   Esc closes
+@ windows   > run   = calc   / files   ? web   % ssh   ! close   ; clipboard   : menu items   ·   Tab completes   ·   Esc closes
 #+end_src
 
 A prefix is a *mode selector*, not part of the query: typing =% blog= lists SSH
@@ -479,7 +480,8 @@ hosts matching =blog=, and the query the mode sees is =blog=. The longest
 matching prefix wins, so a prefix may be longer than one character. Application
 mode has the empty prefix: it is what is left when no prefix matched. The map
 above is the default: =#:prefixes= moves a mode to another key and the hint bar
-follows, so the footer never advertises a key the card does not read.
+follows, so the card never advertises a key it does not read. A narrow card
+wraps the bar onto another line rather than truncating it.
 
 *** Keyboard
 
@@ -665,15 +667,18 @@ Every key is optional; a file that says nothing yields the defaults below.
 =#:palette= is the one key that belongs to the language rather than to a Rust
 field: it expands to =#:foreground=, =#:background=, =#:accent= and
 =#:border-color= before the call is read, and those keys win over it wherever
-they sit in the call. The rest are the fields of =LauncherStyle= and
-=LauncherSettings= (=src/style.rs=), and the snapshot decoder reads the same
-names, so a settings file and a shell's snapshot describe the same card.
+they sit in the call. The rest are the fields of =LauncherStyle='s two
+parts -- =Appearance= (palette, material, typography) and =Behaviour= (geometry,
+placement, limits, overrides, prefixes), with =LauncherSettings= the geometry
+inside =Behaviour= (=src/style.rs=). The snapshot decoder reads the same names,
+so a settings file and a shell's snapshot describe the same card.
 =#:default-mode= is the one value that is not part of the style.
 
 *** Calls compose
 
 Each =(hittir! ...)= sets the keys it names and leaves every other key as the
-previous call left it; the first call starts from the defaults above. That is
+previous call left it; the first call starts empty, and the Rust key table
+fills every key the file never named. That is
 what makes a shared fragment, a palette and a machine-specific override three
 short lines instead of one call that has to repeat everything:
 
@@ -685,6 +690,8 @@ short lines instead of one call that has to repeat everything:
 
 A reload starts from the defaults again, so deleting a key from the file gives
 you its default back rather than the value from the save before.
+=(hittir-style->alist)= answers only the keys the file named; an empty file
+answers an empty list, and the Rust key table supplies every default.
 
 *** Palettes
 
@@ -728,7 +735,10 @@ draw without, unlike an unknown key, which it can.
   =#:css= if you would rather hand over a sheet of your own.
 - *Placement.* =#:anchor= hangs the card from the top edge, centres it, or
   raises it above the bottom edge; =#:margin= is the gap from the anchored edge
-  and is ignored by ='center=. The card stays horizontally centred.
+  and is ignored by ='center=. The card stays horizontally centred, using its
+  measured width when the footer needs more room than =#:width= asked for. A
+  compositor that reserves a panel at either edge may move or clamp the card to
+  keep it inside the usable area.
 - *Result limits.* =#:result-limit= bounds a typed query, =#:app-limit= bounds
   the list before anyone types. Both are clamped rather than refused, and a
   value outside its range is reported by the checker.
@@ -952,12 +962,12 @@ theme:
 #+begin_src rust
 use std::rc::Rc;
 use hittir::host::{LauncherHost, MenuSnapshot};
-use hittir::style::LauncherStyle;
+use hittir::style::Appearance;
 
 struct Host;
 
 impl LauncherHost for Host {
-    fn css(&self, style: &LauncherStyle, widget_id: &str) -> String {
+    fn css(&self, _appearance: &Appearance, _widget_id: &str) -> String {
         String::new()
     }
 
@@ -984,7 +994,10 @@ label, never the whole entry, so nothing but the id could name what to put back.
 A host can also read a settings alist without Guile at all:
 =hittir::style::SchemeValue= is the small value vocabulary the Scheme reader
 produces, and =LauncherStyle::from_alist= is where it lands -- which is what
-keeps the decoder testable without Guile and without a display.
+keeps the decoder testable without Guile and without a display. The decoded
+style is two parts: =appearance= is what a theme supplies, and =behaviour= is
+the geometry, placement, ranked-list limits, web and terminal overrides and
+mode prefixes a session supplies.
 
 ** How it works
 
@@ -1065,7 +1078,7 @@ already exports, so an existing setup keeps working.
 | =src/document.rs=                     | the =launcher.json= decoder and the versions it refuses                  |
 | =src/settings.rs=                     | the Scheme settings: the path, the load paths and the reader             |
 | =src/guile.rs=, =src/guile/sys.rs=    | the libguile runtime and the audited C boundary under it                 |
-| =scheme/hittir/config.scm=            | =(hittir config)=: =hittir!=, =(hittir-style->alist)= and the defaults     |
+| =scheme/hittir/config.scm=            | =(hittir config)=: =hittir!=, =(hittir-style->alist)= and palettes          |
 | =src/launcherpanel.rs=                | the GTK overlay, modes, selection and actions                            |
 | =src/launcherdata.rs=                 | desktop, command, SSH, window, file and menu data                        |
 | =src/launcherkeys.rs=                 | the mode map and prefixes                                                |

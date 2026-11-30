@@ -96,8 +96,11 @@ pub struct MenuSnapshot {
 
 /// The host services a launcher overlay needs.
 pub trait LauncherHost {
-    /// The host's generated skin for this launcher and window id.
-    fn css(&self, style: &crate::style::LauncherStyle, widget_id: &str) -> String;
+    /// The host's generated skin for this card and window id.
+    ///
+    /// Only the appearance crosses this boundary: a host styles colours and
+    /// type, not the geometry, placement or limits the panel owns.
+    fn css(&self, appearance: &crate::style::Appearance, widget_id: &str) -> String;
 
     /// Clipboard history, or `None` when the host has no service.
     fn clipboard(&self) -> Option<Rc<dyn ClipboardPort>>;

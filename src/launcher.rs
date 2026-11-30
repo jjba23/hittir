@@ -78,7 +78,8 @@ pub fn clamp_app_limit(limit: i32) -> i32 {
 /// reads it through `LauncherStyle`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CardAnchor {
-    /// Hung below the output's top edge by `LauncherStyle::margin`.
+    /// Hung below the output's top edge by `LauncherStyle::margin`.  The
+    /// compositor may keep it clear of a reserved top panel instead.
     #[default]
     Top,
     /// Centred on the output, whatever the margin says.
@@ -127,7 +128,9 @@ pub struct SurfacePlacement {
 /// as a halo of blurred desktop around it.  The card is therefore centred
 /// horizontally and placed by [`CardAnchor`], with nothing around it: `top`
 /// hangs it `margin` below the output's top edge, `bottom` raises it `margin`
-/// above the bottom edge, and `center` ignores the margin.
+/// above the bottom edge, and `center` ignores the margin.  These are the
+/// requested positions: a compositor that reserves panel space can move the
+/// card to keep it inside the usable area.
 pub fn surface_placement(
     output_width: i32,
     output_height: i32,
@@ -154,5 +157,18 @@ pub fn surface_placement(
         top,
         width,
         height,
+    }
+}
+
+impl SurfacePlacement {
+    /// The gap below the surface on an output of this height.
+    ///
+    /// The panel hangs every card from the bottom edge.  A top margin is
+    /// measured below any reserved top panel by the compositor; a bottom margin
+    /// is measured above the bottom edge.  Using this gap there asks for the
+    /// position this arithmetic describes, but the compositor may reserve space
+    /// at either edge and clamp the surface to its usable area.
+    pub fn bottom_margin(self, output_height: i32) -> i32 {
+        (output_height - self.top - self.height).max(0)
     }
 }

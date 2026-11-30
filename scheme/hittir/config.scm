@@ -38,18 +38,17 @@
 ;;    #:terminal #f
 ;;    #:prefixes #f)
 ;;
-;; Every keyword has the same name and default the Rust type has, so a field a
-;; settings file omits is the field `LauncherStyle::default` would have
-;; produced; `#f' means "unset" for a value the launcher inherits from its
-;; font, its GTK theme or its own sheet.
+;; A key a settings file omits is filled from the Rust key table, so the
+;; defaults live in one place; `#f' means "unset" for a value the launcher
+;; inherits from its font, its GTK theme or its own sheet.
 ;;
 ;; Three things make this a language rather than a list of options:
 ;;
 ;;   * Calls compose.  Each `(hittir! ...)' sets the keys it names and leaves
-;;     every other key as the previous call left it; the first call starts from
-;;     the defaults above.  A settings file can therefore be a base call plus a
-;;     palette plus one override, in whatever order reads best, and a fragment
-;;     can be shared between files.
+;;     every other key as the previous call left it; the first call starts
+;;     empty.  A settings file can therefore be a base call plus a palette plus
+;;     one override, in whatever order reads best, and a fragment can be shared
+;;     between files.
 ;;   * `(hittir-palette NAME)' and `#:palette NAME' carry eight complete
 ;;     palettes, so a theme is one word before it is overridden.
 ;;   * `(hittir-include "file.scm")' evaluates another file relative to the
@@ -73,38 +72,9 @@
             hittir-include
             hittir-config-file!))
 
-;; Every key this version reads, with the value `hittir-style->alist' answers
-;; for a file that names none of them.  A key the table does not hold is
-;; reported and dropped.
-(define %defaults
-  '((width . 660)
-    (height . 640)
-    (icon-size . 24)
-    (font-scale . 100)
-    (default-mode . app)
-    (foreground . #f)
-    (background . #f)
-    (accent . #f)
-    (border-color . #f)
-    (radius . 0)
-    (opacity . 1)
-    (blur . 0)
-    (shine . 0)
-    (reflection . 0)
-    (flare . 0)
-    (font . #f)
-    (font-size . #f)
-    (icon-font . #f)
-    (css . #f)
-    (anchor . top)
-    (margin . 120)
-    (result-limit . 40)
-    (app-limit . 600)
-    (web-search . #f)
-    (terminal . #f)
-    (prefixes . #f)))
-
-(define %known (map car %defaults))
+;; This module carries no defaults.  A key a file omits is filled from the
+;; Rust key table, so a default has one home and a settings file can name only
+;; what it wants to change.
 
 ;; The palettes are foreground, background, accent and border, the four values
 ;; every theme differs in; radius, material and geometry stay the card's own
@@ -175,17 +145,27 @@
 
 ;; Overlay ADDITIONS on BASE, keeping BASE's order.  A key in ADDITIONS wins.
 (define (overlay base additions)
-  (let loop ((items base) (out '()))
-    (if (null? items)
-        (reverse out)
-        (let* ((entry (car items))
-               (found (assq (car entry) additions)))
-          (loop (cdr items) (cons (or found entry) out))))))
+  (if (null? base)
+      additions
+      (let loop ((items base) (out '()))
+        (if (null? items)
+            ;; A key the first calls did not name still belongs to the card:
+            ;; append it after the base keys, keeping base's order.
+            (let collect ((rest additions) (extra '()))
+              (if (null? rest)
+                  (append (reverse out) (reverse extra))
+                  (if (assq (car (car rest)) base)
+                      (collect (cdr rest) extra)
+                      (collect (cdr rest) (cons (car rest) extra)))))
+            (let* ((entry (car items))
+                   (found (assq (car entry) additions)))
+              (loop (cdr items) (cons (or found entry) out)))))))
 
 ;; The explicit `#:key value' pairs of a call, in the order they were written,
-;; and the palette the call named (if any).  Unknown keys and malformed pairs
-;; are reported, never raised: a settings file is loaded again on every save,
-;; and one typo should not take the card away.
+;; and the palette the call named (if any).  Malformed pairs are reported here;
+;; an unknown key is kept for the Rust checker, which names it.  Nothing is
+;; raised: a settings file is loaded again on every save, and one typo should
+;; not take the card away.
 (define (parse-arguments arguments)
   (let loop ((rest arguments) (pairs '()) (palette #f))
     (cond
@@ -208,12 +188,10 @@
               (report! (format #f "error: #:~a needs a value; it is ignored" key))
               (loop (cdr rest) pairs palette))
             (begin
-              (unless (memq key %known)
-                (report! (format #f
-                                 "warning: #:~a is not a setting this version reads; it is ignored"
-                                 key)))
+              ;; Keep every key, including one this version does not know: the
+              ;; Rust checker reads the same alist and names the ignored key.
               (loop (cddr rest)
-                    (if (memq key %known) (cons (cons key (car tail)) pairs) pairs)
+                    (cons (cons key (car tail)) pairs)
                     palette)))))
      (else
       (report! (format #f "warning: ~a is not a #:key value pair; it is ignored"
@@ -237,23 +215,23 @@
              ;; Overlay looks a key up from the front, so the explicit pairs
              ;; are reversed (the last one a call names wins) and put before the
              ;; palette, which is what an explicit key overrides.
-             (style (overlay (or *style* %defaults)
+             (style (overlay (or *style* '())
                              (append (reverse pairs) palette-pairs))))
         (set! *style* style)
         style))))
 
-;; What the Rust reader asks for.  A settings file that says nothing gets the
-;; card `hittir' draws before it is told anything else.
+;; What the Rust reader asks for: only the keys a file named.  The Rust key
+;; table fills the rest, so this module never carries a second set of defaults.
 (define (hittir-style->alist)
-  (or *style* %defaults))
+  (or *style* '()))
 
-;; The mode the launcher opens in, as a string the key map knows.  A file that
-;; names none keeps the symbol `app' this module starts with.
+;; The mode the launcher opens in, as a string the key map knows, or #f when
+;; the file named none -- the Rust key map's own default then stands.
 (define (hittir-default-mode)
   (let ((mode (assq-ref (hittir-style->alist) 'default-mode)))
     (cond ((symbol? mode) (symbol->string mode))
           ((string? mode) mode)
-          (else "app"))))
+          (else #f))))
 
 ;; Every finding of the current settings file, oldest first.  `hittir
 ;; --check-config' prints these and fails when there is one.

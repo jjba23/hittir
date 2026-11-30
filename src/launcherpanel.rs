@@ -28,8 +28,9 @@ use crate::host::{ClipboardPort, ClipboardStatus, LauncherHost};
 use crate::launcher as launcher_geometry;
 use crate::launcherdata::{self, ItemKind, LauncherItem};
 use crate::launcherkeys::LauncherKeys;
+use crate::panelconfig::PanelConfig;
 use crate::sources;
-use crate::style::{self, CardAnchor, LauncherStyle};
+use crate::style::{self, LauncherStyle};
 
 const DEBOUNCE: Duration = Duration::from_millis(120);
 const FILE_DEBOUNCE: Duration = Duration::from_millis(260);
@@ -82,23 +83,12 @@ struct State {
     /// What a launcher started for one use does when its card is dismissed.
     on_hide: Option<Box<dyn Fn()>>,
 
-    width: i32,
-    height: i32,
-    icon_size: i32,
-    font_scale: i32,
+    /// The clamped settings the widgets draw with.  Dragging the grip and the
+    /// footer's zoom buttons change its geometry; a saved settings file
+    /// replaces the whole view.
+    config: PanelConfig,
     drag_width: i32,
     drag_height: i32,
-
-    /// Where the card hangs, and the gap it keeps from the output's edge.
-    anchor: CardAnchor,
-    margin: i32,
-    /// The ranked list's bounds, from the settings file.
-    result_limit: usize,
-    app_limit: usize,
-    /// The web search to append a `?` query to, and the terminal an SSH row
-    /// runs in, when the settings named one.
-    web_search: Option<String>,
-    terminal: Option<String>,
 
     query_source: Option<gtk::glib::SourceId>,
     files_generation: u64,
@@ -136,10 +126,11 @@ impl Launcher {
         let close = gtk::Button::from_icon_name("window-close-symbolic");
         let mode_label = gtk::Label::new(Some("Applications"));
         let mut keys = LauncherKeys::new();
+        let config = PanelConfig::from_style(style);
 
-        keys.apply_prefixes(style.prefixes.as_deref());
+        config.apply_prefixes(&mut keys);
 
-        let hint = gtk::Label::new(Some(&hint_for(&keys)));
+        let hint = gtk::Label::new(Some(&keys.hint()));
         let list = gtk::ListBox::new();
         let scroller = gtk::ScrolledWindow::new();
         let empty = gtk::Label::new(Some("Nothing matched — try a different search."));
@@ -248,12 +239,6 @@ impl Launcher {
         holder.append(&card);
         window.set_child(Some(&holder));
 
-        let width = launcher_geometry::clamp_width(style.settings.width);
-        let height = launcher_geometry::clamp_height(style.settings.height);
-        let icon_size = launcher_geometry::clamp_icon_size(style.settings.icon_size);
-        let font_scale = launcher_geometry::clamp_font_scale(style.settings.font_scale);
-        let result_limit = launcher_geometry::clamp_result_limit(style.result_limit) as usize;
-        let app_limit = launcher_geometry::clamp_app_limit(style.app_limit) as usize;
         let clipboard = host.clipboard();
 
         let inner = Rc::new(RefCell::new(State {
@@ -290,18 +275,9 @@ impl Launcher {
             clipboard_subscription: None,
             host,
             on_hide: None,
-            width,
-            height,
-            icon_size,
-            font_scale,
-            drag_width: width,
-            drag_height: height,
-            anchor: style.anchor,
-            margin: style.margin,
-            result_limit,
-            app_limit,
-            web_search: style.web_search.clone(),
-            terminal: style.terminal.clone(),
+            drag_width: config.width,
+            drag_height: config.height,
+            config,
             query_source: None,
             files_generation: 0,
             windows_generation: 0,
@@ -484,22 +460,13 @@ impl Launcher {
 
     pub fn set_style(&self, style: &LauncherStyle) {
         {
-            let mut state = self.inner.borrow_mut();
+            let state = &mut *self.inner.borrow_mut();
 
-            state.width = launcher_geometry::clamp_width(style.settings.width);
-            state.height = launcher_geometry::clamp_height(style.settings.height);
-            state.icon_size = launcher_geometry::clamp_icon_size(style.settings.icon_size);
-            state.font_scale = launcher_geometry::clamp_font_scale(style.settings.font_scale);
-            state.drag_width = state.width;
-            state.drag_height = state.height;
-            state.anchor = style.anchor;
-            state.margin = style.margin;
-            state.result_limit = launcher_geometry::clamp_result_limit(style.result_limit) as usize;
-            state.app_limit = launcher_geometry::clamp_app_limit(style.app_limit) as usize;
-            state.web_search = style.web_search.clone();
-            state.terminal = style.terminal.clone();
-            state.keys.apply_prefixes(style.prefixes.as_deref());
-            state.hint.set_text(&hint_for(&state.keys));
+            state.config.adopt(style, &mut state.keys);
+
+            state.drag_width = state.config.width;
+            state.drag_height = state.config.height;
+            state.hint.set_text(&state.keys.hint());
         }
 
         self.install_style(style);
@@ -527,11 +494,9 @@ impl Launcher {
             window.init_layer_shell();
             window.set_namespace(Some("hittir"));
             window.set_layer(Layer::Overlay);
-            // Top and left only: the surface is the card, so the compositor's
-            // blur (a layer rule's `background-effect`) covers the card instead
-            // of the whole output.  See `apply_surface_placement`.
-            window.set_anchor(Edge::Top, true);
-            window.set_anchor(Edge::Left, true);
+            // The surface is the card, so the compositor's blur (a layer rule's
+            // `background-effect`) covers the card instead of the whole output.
+            anchor_bottom_left(window);
             window.set_exclusive_zone(0);
             window.set_keyboard_mode(KeyboardMode::Exclusive);
             window.set_default_size(800, 800);
@@ -616,8 +581,8 @@ impl Launcher {
                     let panel = Launcher { inner };
                     let mut state = panel.inner.borrow_mut();
 
-                    state.drag_width = state.width;
-                    state.drag_height = state.height;
+                    state.drag_width = state.config.width;
+                    state.drag_height = state.config.height;
                 }
             }
         });
@@ -628,13 +593,15 @@ impl Launcher {
                 {
                     let mut state = panel.inner.borrow_mut();
 
-                    state.width = launcher_geometry::clamp_width(
+                    state.config.width = launcher_geometry::clamp_width(
                         state.drag_width + 2 * offset_x.round() as i32,
                     );
-                    state.height = launcher_geometry::clamp_height(
+                    state.config.height = launcher_geometry::clamp_height(
                         state.drag_height + offset_y.round() as i32,
                     );
-                    state.card.set_size_request(state.width, state.height);
+                    state
+                        .card
+                        .set_size_request(state.config.width, state.config.height);
                 }
 
                 // The surface is cut to the card, so a resize moves its margins
@@ -809,25 +776,21 @@ impl Launcher {
                 state
                     .hosts
                     .as_deref()
-                    .map(|items| ranked(items, &query, state.result_limit))
+                    .map(|items| ranked(items, &query, state.config.result_limit()))
                     .unwrap_or_default()
             }
             "file" => self.inner.borrow().files.clone(),
             "menu" | "session" => {
                 let state = self.inner.borrow();
 
-                ranked(&state.menu, &query, state.result_limit)
+                ranked(&state.menu, &query, state.config.result_limit())
             }
             "clipboard" => self.clipboard_results(&query),
             "menuitem" => self.menu_item_results(&query),
             _ => {
                 self.ensure_apps();
                 let state = self.inner.borrow();
-                let limit = if query.is_empty() {
-                    state.app_limit
-                } else {
-                    state.result_limit
-                };
+                let limit = state.config.limit_for_query(&query);
 
                 state
                     .apps
@@ -853,7 +816,7 @@ impl Launcher {
                 state.scroller.clone(),
                 state.empty.clone(),
                 state.mode_label.clone(),
-                state.icon_size,
+                state.config.icon_size,
             )
         };
 
@@ -931,7 +894,7 @@ impl Launcher {
             )];
         }
 
-        ranked(&items, query, self.inner.borrow().result_limit)
+        ranked(&items, query, self.inner.borrow().config.result_limit())
     }
 
     fn clipboard_results(&self, query: &str) -> Vec<LauncherItem> {
@@ -981,7 +944,7 @@ impl Launcher {
             return vec![unsupported(title, detail)];
         }
 
-        ranked(&items, query, self.inner.borrow().result_limit)
+        ranked(&items, query, self.inner.borrow().config.result_limit())
     }
 
     fn ensure_apps(&self) {
@@ -1030,7 +993,7 @@ impl Launcher {
         let state = self.inner.borrow();
 
         if let Some(commands) = state.commands.as_deref() {
-            results.extend(ranked(commands, query, state.result_limit));
+            results.extend(ranked(commands, query, state.config.result_limit()));
         }
 
         results
@@ -1047,7 +1010,7 @@ impl Launcher {
             }
         }
 
-        ranked(&items, query, state.result_limit)
+        ranked(&items, query, state.config.result_limit())
     }
 
     fn prepare_files(&self, query: &str) {
@@ -1069,7 +1032,7 @@ impl Launcher {
         state.files_generation = state.files_generation.wrapping_add(1);
 
         let generation = state.files_generation;
-        let limit = state.result_limit as u32;
+        let limit = state.config.result_limit() as u32;
         let cached = state.files_walk.clone().filter(|_| {
             state
                 .files_walk_at
@@ -1207,8 +1170,9 @@ impl Launcher {
                 let terminal = self
                     .inner
                     .borrow()
-                    .terminal
-                    .clone()
+                    .config
+                    .terminal()
+                    .cloned()
                     .or_else(|| std::env::var("TERMINAL").ok())
                     .filter(|terminal| !terminal.is_empty())
                     .unwrap_or_else(|| "x-terminal-emulator".to_owned());
@@ -1230,8 +1194,9 @@ impl Launcher {
                 let base = self
                     .inner
                     .borrow()
-                    .web_search
-                    .clone()
+                    .config
+                    .web_search()
+                    .cloned()
                     .or_else(|| std::env::var("WHELK_WEB_SEARCH").ok());
                 let url = launcherdata::web_url(&item.action, base.as_deref());
 
@@ -1366,7 +1331,8 @@ impl Launcher {
         {
             let mut state = self.inner.borrow_mut();
 
-            state.icon_size = launcher_geometry::clamp_icon_size(state.icon_size + delta);
+            state.config.icon_size =
+                launcher_geometry::clamp_icon_size(state.config.icon_size + delta);
         }
 
         self.apply_icon_size();
@@ -1377,10 +1343,14 @@ impl Launcher {
         {
             let mut state = self.inner.borrow_mut();
 
-            state.font_scale = launcher_geometry::clamp_font_scale(state.font_scale + delta);
+            state.config.font_scale =
+                launcher_geometry::clamp_font_scale(state.config.font_scale + delta);
         }
 
         self.apply_font_scale();
+        // The footer and the hint can need a wider card after a font zoom; keep
+        // the surface centred on the card that is actually drawn.
+        self.apply_surface_placement();
         self.update_zoom_labels();
     }
 
@@ -1392,7 +1362,9 @@ impl Launcher {
         {
             let state = self.inner.borrow();
 
-            state.card.set_size_request(state.width, state.height);
+            state
+                .card
+                .set_size_request(state.config.width, state.config.height);
             state.scroller.set_vexpand(true);
         }
 
@@ -1413,15 +1385,13 @@ impl Launcher {
             return;
         }
 
-        let (window, width, height, anchor, margin) = {
+        let (window, card, config) = {
             let state = self.inner.borrow();
 
             (
                 state.window.clone(),
-                state.width,
-                state.height,
-                state.anchor,
-                state.margin,
+                state.card.clone(),
+                state.config.clone(),
             )
         };
         let Some(display) = gtk::gdk::Display::default() else {
@@ -1440,17 +1410,27 @@ impl Launcher {
             return;
         };
         let geometry = monitor.geometry();
-        let placement = launcher_geometry::surface_placement(
+        // The requested width is a minimum, not a guarantee: the footer and the
+        // hint can need more room.  Measuring the card keeps the surface and
+        // its left margin centred on what is actually drawn rather than on the
+        // narrower setting.
+        let (minimum_width, _, _, _) = card.measure(gtk::Orientation::Horizontal, -1);
+        let (minimum_height, _, _, _) = card.measure(gtk::Orientation::Vertical, -1);
+        let placement = config.placement_for(
             geometry.width(),
             geometry.height(),
-            width,
-            height,
-            anchor,
-            margin,
+            minimum_width,
+            minimum_height,
         );
 
+        // A layer surface's top margin starts below a reserved top panel, while
+        // its bottom margin starts at the bottom edge.  Hanging every card from
+        // the bottom asks for the configured top/centre/bottom gap and stops a
+        // tall card from being pushed off the bottom by the panel.  The
+        // compositor may still reserve edge space and clamp the result.
         window.set_margin(Edge::Left, placement.left);
-        window.set_margin(Edge::Top, placement.top);
+        window.set_margin(Edge::Top, 0);
+        window.set_margin(Edge::Bottom, placement.bottom_margin(geometry.height()));
         window.set_default_size(placement.width, placement.height);
     }
 
@@ -1459,8 +1439,10 @@ impl Launcher {
 
         state
             .icon_value
-            .set_text(&format!("{} px", state.icon_size));
-        state.font_value.set_text(&format!("{}%", state.font_scale));
+            .set_text(&format!("{} px", state.config.icon_size));
+        state
+            .font_value
+            .set_text(&format!("{}%", state.config.font_scale));
     }
 
     fn apply_font_scale(&self) {
@@ -1473,7 +1455,7 @@ impl Launcher {
             (
                 style::widget_id("launcher"),
                 state.font_base.clone(),
-                state.font_scale,
+                state.config.font_scale,
             )
         };
         let size = launcherdata::scaled_font_size(font_base.as_deref(), percent);
@@ -1501,12 +1483,12 @@ impl Launcher {
         let Some(display) = gtk::gdk::Display::default() else {
             return;
         };
-        let mut styled = style.clone();
+        let mut appearance = style.appearance.clone();
 
-        styled.radius = styled.card_radius();
+        appearance.radius = appearance.card_radius();
 
         let widget_id = style::widget_id("launcher");
-        let generated = self.inner.borrow().host.css(&styled, &widget_id);
+        let generated = self.inner.borrow().host.css(&appearance, &widget_id);
         let css = gtk::CssProvider::new();
 
         css.load_from_string(&format!("{BASE_CSS}\n{generated}"));
@@ -1523,7 +1505,7 @@ impl Launcher {
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
         state.css = Some(css);
-        state.font_base = styled.font_size.clone();
+        state.font_base = appearance.font_size.clone();
 
         drop(state);
         self.apply_font_scale();
@@ -1571,42 +1553,6 @@ fn resolve_mode(mode: &str) -> &'static str {
 
 fn ranked(items: &[LauncherItem], query: &str, limit: usize) -> Vec<LauncherItem> {
     ranked_with(items, query, limit)
-}
-
-/// The hint line, built from the prefixes the settings file actually uses.
-///
-/// A hint that lists `>` for run while the file has moved run to `:` is worse
-/// than no hint at all, so the line follows [`LauncherKeys`] rather than a
-/// constant, and a prefix that is disabled loses its entry.
-fn hint_for(keys: &LauncherKeys) -> String {
-    // The mode list has one owner (`launcherkeys::MODES`), so a mode added there
-    // appears in the footer without a second edit here.  Only the words differ:
-    // a footer says "files" where a mode is called `file`.
-    let parts: Vec<String> = crate::launcherkeys::MODES
-        .iter()
-        .filter_map(|mode| {
-            let prefix = keys.prefix(mode);
-
-            (!prefix.is_empty()).then(|| format!("{prefix} {}", mode_label(mode)))
-        })
-        .collect();
-
-    if parts.is_empty() {
-        "Tab completes   ·   Esc closes".to_owned()
-    } else {
-        format!("{}   ·   Tab completes   ·   Esc closes", parts.join("   "))
-    }
-}
-
-/// The footer's word for a mode.
-fn mode_label(mode: &str) -> &str {
-    match mode {
-        "file" => "files",
-        "window" => "windows",
-        "quit" => "close",
-        "menuitem" => "menu items",
-        other => other,
-    }
 }
 
 /// [`ranked`] against a limit the caller chooses: an empty entry asks for the
@@ -1720,6 +1666,18 @@ fn current_exe() -> Option<String> {
     std::env::current_exe()
         .ok()
         .map(|path| path.to_string_lossy().into_owned())
+}
+
+/// Anchor the card surface to the output's bottom-left corner.
+///
+/// The surface is the card, so it has no edge to spare for a shadow or a
+/// transparent frame.  Bottom anchoring keeps a top panel from pushing a
+/// top/centre card down; the compositor may still reserve space at either edge
+/// and clamp the surface to its usable area.
+fn anchor_bottom_left(window: &gtk::ApplicationWindow) {
+    window.set_anchor(Edge::Top, false);
+    window.set_anchor(Edge::Bottom, true);
+    window.set_anchor(Edge::Left, true);
 }
 
 fn layer_shell_available() -> bool {
@@ -1867,37 +1825,3 @@ const BASE_CSS: &str = "
         font-size: 0.85em;
     }
 ";
-
-#[cfg(test)]
-mod tests {
-    use super::hint_for;
-    use crate::launcherkeys::LauncherKeys;
-
-    #[test]
-    fn the_hint_follows_the_configured_prefixes() {
-        let mut keys = LauncherKeys::new();
-
-        keys.set_prefix("run", ":");
-        keys.set_prefix("ssh", "");
-
-        let hint = hint_for(&keys);
-
-        assert!(hint.contains(": run"));
-        assert!(hint.contains("? web"));
-        assert!(!hint.contains("% ssh"));
-        assert!(hint.contains("Esc closes"));
-    }
-
-    #[test]
-    fn a_map_with_no_prefixes_still_names_the_two_keys_that_always_work() {
-        let mut keys = LauncherKeys::new();
-        let disabled: Vec<(String, String)> = crate::launcherkeys::MODES
-            .iter()
-            .map(|mode| ((*mode).to_owned(), String::new()))
-            .collect();
-
-        keys.apply_prefixes(Some(&disabled));
-
-        assert_eq!(hint_for(&keys), "Tab completes   ·   Esc closes");
-    }
-}

@@ -9,6 +9,49 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 *[Unreleased]
 
+** Library
+
+- *`LauncherStyle` is now two parts.* `appearance` holds the palette, material
+  and typography; `behaviour` holds the geometry, placement, list limits, web
+  and terminal overrides and the prefix map. The Scheme keys, the snapshot wire
+  names and the card's behaviour are unchanged; `card_radius` and `card_css`
+  still answer on the whole style.
+- *The panel's settings became a view of their own.* `PanelConfig` owns the
+  clamped geometry, the placement arithmetic, the limits and the overrides, so
+  `launcherpanel` no longer keeps ten settings fields beside its widgets. The
+  card's hint is worded by `LauncherKeys::hint` from the live prefix map, so a
+  relocated prefix cannot disagree with the card. `LauncherHost::css` now
+  takes `&Appearance`: a host styles the card's look, not its behaviour. That
+  signature is a breaking change for a host implementation, so this is not a
+  patch release.
+- *The key schema has one inventory.* `style::KEY_SPECS` names every setting's
+  Scheme key, snapshot wire key, destination field, type, default and clamp.
+  The Rust defaults, the checker's bounds and unit ranges, both decoders and
+  the starter file read it.  The Scheme module no longer carries a `%defaults`
+  alist: a file reports only the keys it names, and the Rust table fills the
+  rest, so a default has one home.  `(hittir-style->alist)` now answers only
+  those named keys; an empty file answers the empty alist.  `default-mode` is
+  owned by `LauncherKeys::DEFAULT_MODE`: the table, the warning and the Scheme
+  accessor's `#f` fallback all agree with it.  Guards cover the gaps that
+  remain: the
+  style's fields are destructured exhaustively, the table's wire shape is
+  checked against a written-out list, a distinct sentinel for every snapshot
+  key proves each one reaches its own field, and the Scheme alist receives the
+  same treatment.  A key with no destination is a test failure, not a silently
+  dropped field.
+- Centre a card on its measured width, not on the width setting.  The footer
+  needs 421px at the minimum, so a 360px request used to draw a 421px card
+  shifted right; the surface now measures the card first.
+- Place every card from the layer surface's bottom edge.  Niri measures top
+  margins below the reserved top bar, so top cards could be shifted down and
+  tall cards clipped; bottom/centre cards had the same problem.  Cards are now
+  anchored from the bottom margin, which asks for the placement arithmetic's
+  top/centre/bottom gap; a compositor may still reserve edge space and clamp
+  the surface to its usable area.
+- Verified: 132 tests; `--dump-default-config`, `--print-style` and
+  `--check-config` produce byte-identical output to v0.7.0 on a settings file
+  that names every key.
+
 ** v0.7.0 (2026-11-30)
 
 *** The settings language

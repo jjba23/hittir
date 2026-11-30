@@ -88,7 +88,7 @@ fn main() {
     let style = &complete.document.style;
 
     assert_eq!(
-        style.settings,
+        style.behaviour.settings,
         LauncherSettings {
             width: 700,
             height: 520,
@@ -96,34 +96,37 @@ fn main() {
             font_scale: 90,
         }
     );
-    assert_eq!(style.foreground.as_deref(), Some("#e6e8ef"));
-    assert_eq!(style.background.as_deref(), Some("rgba(18, 20, 26, 0.94)"));
-    assert_eq!(style.accent.as_deref(), Some("#7aa2f7"));
+    assert_eq!(style.appearance.foreground.as_deref(), Some("#e6e8ef"));
     assert_eq!(
-        style.border_color.as_deref(),
+        style.appearance.background.as_deref(),
+        Some("rgba(18, 20, 26, 0.94)")
+    );
+    assert_eq!(style.appearance.accent.as_deref(), Some("#7aa2f7"));
+    assert_eq!(
+        style.appearance.border_color.as_deref(),
         Some("rgba(122, 162, 247, 0.28)")
     );
-    assert_eq!(style.radius, 20);
-    assert_eq!(style.opacity, 0.94);
-    assert_eq!(style.blur, 8);
-    assert_eq!(style.shine, 0.2);
-    assert_eq!(style.reflection, 0.1);
-    assert_eq!(style.flare, 0.05);
-    assert_eq!(style.font.as_deref(), Some("Inter"));
-    assert_eq!(style.font_size.as_deref(), Some("11pt"));
-    assert_eq!(style.icon_font.as_deref(), Some("Symbols"));
-    assert_eq!(style.css, None);
-    assert_eq!(style.anchor, CardAnchor::Bottom);
-    assert_eq!(style.margin, 48);
-    assert_eq!(style.result_limit, 25);
-    assert_eq!(style.app_limit, 320);
+    assert_eq!(style.appearance.radius, 20);
+    assert_eq!(style.appearance.opacity, 0.94);
+    assert_eq!(style.appearance.blur, 8);
+    assert_eq!(style.appearance.shine, 0.2);
+    assert_eq!(style.appearance.reflection, 0.1);
+    assert_eq!(style.appearance.flare, 0.05);
+    assert_eq!(style.appearance.font.as_deref(), Some("Inter"));
+    assert_eq!(style.appearance.font_size.as_deref(), Some("11pt"));
+    assert_eq!(style.appearance.icon_font.as_deref(), Some("Symbols"));
+    assert_eq!(style.appearance.css, None);
+    assert_eq!(style.behaviour.anchor, CardAnchor::Bottom);
+    assert_eq!(style.behaviour.margin, 48);
+    assert_eq!(style.behaviour.result_limit, 25);
+    assert_eq!(style.behaviour.app_limit, 320);
     assert_eq!(
-        style.web_search.as_deref(),
+        style.behaviour.web_search.as_deref(),
         Some("https://search.example/?q=")
     );
-    assert_eq!(style.terminal.as_deref(), Some("foot"));
+    assert_eq!(style.behaviour.terminal.as_deref(), Some("foot"));
     assert_eq!(
-        style.prefixes,
+        style.behaviour.prefixes,
         Some(vec![
             ("window".to_owned(), "~".to_owned()),
             ("run".to_owned(), String::new()),
@@ -166,10 +169,10 @@ fn main() {
 
     assert_eq!(read(&guile, &silent).style, LauncherStyle::default_style());
     assert_eq!(
-        read(&guile, &silent).style.settings,
+        read(&guile, &silent).style.behaviour.settings,
         LauncherSettings::default()
     );
-    assert_eq!(guile.default_mode().as_deref(), Some("app"));
+    assert_eq!(guile.default_mode(), None);
     assert_eq!(findings(&guile, &silent), Vec::<String>::new());
 
     // An empty file is a settings file that says nothing, not a broken one.
@@ -188,11 +191,11 @@ fn main() {
     );
     let document = read(&guile, &partial);
 
-    assert_eq!(document.style.settings.width, 480);
-    assert_eq!(document.style.settings.height, 640);
-    assert_eq!(document.style.font, None);
-    assert_eq!(document.style.background, None);
-    assert_eq!(document.style.opacity, 0.5);
+    assert_eq!(document.style.behaviour.settings.width, 480);
+    assert_eq!(document.style.behaviour.settings.height, 640);
+    assert_eq!(document.style.appearance.font, None);
+    assert_eq!(document.style.appearance.background, None);
+    assert_eq!(document.style.appearance.opacity, 0.5);
 
     // Calls compose: a second call sets the keys it names and leaves the rest
     // of the card alone, so a base, a palette and one override read as three
@@ -208,9 +211,9 @@ fn main() {
     );
     let document = read(&guile, &composed);
 
-    assert_eq!(document.style.settings.width, 650);
-    assert_eq!(document.style.settings.height, 500);
-    assert_eq!(document.style.accent.as_deref(), Some("#abcdef"));
+    assert_eq!(document.style.behaviour.settings.width, 650);
+    assert_eq!(document.style.behaviour.settings.height, 500);
+    assert_eq!(document.style.appearance.accent.as_deref(), Some("#abcdef"));
 
     // A palette is four colours in one word, and a key beside it wins.
     let palette = write(
@@ -224,10 +227,10 @@ fn main() {
     let document = read(&guile, &palette);
 
     assert_eq!(
-        document.style.background.as_deref(),
+        document.style.appearance.background.as_deref(),
         Some("rgba(46, 52, 64, 0.96)")
     );
-    assert_eq!(document.style.accent.as_deref(), Some("#88c0d0"));
+    assert_eq!(document.style.appearance.accent.as_deref(), Some("#88c0d0"));
 
     let overridden = write(
         directory.path(),
@@ -239,7 +242,7 @@ fn main() {
     );
 
     assert_eq!(
-        read(&guile, &overridden).style.accent.as_deref(),
+        read(&guile, &overridden).style.appearance.accent.as_deref(),
         Some("#ffffff")
     );
 
@@ -257,10 +260,10 @@ fn main() {
     let document = read(&guile, &composed_palette);
 
     assert_eq!(
-        document.style.background.as_deref(),
+        document.style.appearance.background.as_deref(),
         Some("rgba(40, 42, 54, 0.96)")
     );
-    assert_eq!(document.style.radius, 22);
+    assert_eq!(document.style.appearance.radius, 22);
 
     // An unknown palette is reported, not raised: the rest of the file loads.
     let bad_palette = write(
@@ -273,8 +276,8 @@ fn main() {
     );
     let document = read(&guile, &bad_palette);
 
-    assert_eq!(document.style.settings.width, 500);
-    assert_eq!(document.style.background, None);
+    assert_eq!(document.style.behaviour.settings.width, 500);
+    assert_eq!(document.style.appearance.background, None);
     assert!(
         findings(&guile, &bad_palette)
             .iter()
@@ -308,10 +311,13 @@ fn main() {
     );
     let document = read(&guile, &including);
 
-    assert_eq!(document.style.settings.width, 500);
-    assert_eq!(document.style.background.as_deref(), Some("#010203"));
+    assert_eq!(document.style.behaviour.settings.width, 500);
+    assert_eq!(
+        document.style.appearance.background.as_deref(),
+        Some("#010203")
+    );
     // The include ran between the two calls, and the later call wins.
-    assert_eq!(document.style.terminal.as_deref(), Some("kitty"));
+    assert_eq!(document.style.behaviour.terminal.as_deref(), Some("kitty"));
 
     // The same fragment may be included twice from two places; only a file
     // that is its own ancestor is a cycle.
@@ -325,7 +331,10 @@ fn main() {
 "##,
     );
 
-    assert_eq!(read(&guile, &twice).style.terminal.as_deref(), Some("foot"));
+    assert_eq!(
+        read(&guile, &twice).style.behaviour.terminal.as_deref(),
+        Some("foot")
+    );
 
     // A file that is its own include, directly or through another file, is a
     // cycle the reader refuses instead of a loop it enters.
@@ -375,8 +384,8 @@ fn main() {
     let document = read(&guile, &extended);
     let reported = findings(&guile, &extended);
 
-    assert_eq!(document.style.radius, 18);
-    assert_eq!(document.style.opacity, 1.0);
+    assert_eq!(document.style.appearance.radius, 18);
+    assert_eq!(document.style.appearance.opacity, 1.0);
     assert!(
         reported.iter().any(|line| line.contains("future-material")),
         "{reported:?}"
@@ -395,8 +404,8 @@ fn main() {
     let document = read(&guile, &wrong_types);
     let reported = findings(&guile, &wrong_types);
 
-    assert_eq!(document.style.settings.width, 660);
-    assert_eq!(document.style.opacity, 1.0);
+    assert_eq!(document.style.behaviour.settings.width, 660);
+    assert_eq!(document.style.appearance.opacity, 1.0);
     assert_eq!(reported.len(), 2, "{reported:?}");
     assert!(reported.iter().any(|line| line.contains("#:width")));
     assert!(reported.iter().any(|line| line.contains("#:opacity")));
@@ -417,7 +426,7 @@ fn main() {
     let document = read(&guile, &bad_values);
     let reported = findings(&guile, &bad_values);
 
-    assert_eq!(document.style.anchor, CardAnchor::Top);
+    assert_eq!(document.style.behaviour.anchor, CardAnchor::Top);
     assert!(
         reported.iter().any(|line| line.contains("sideways")),
         "{reported:?}"
@@ -430,7 +439,7 @@ fn main() {
     );
     // The unusable base is not only reported: the field is unset, so the
     // launcher actually uses its default search instead of opening the string.
-    assert_eq!(document.style.web_search, None);
+    assert_eq!(document.style.behaviour.web_search, None);
 
     // An empty prefix list is a map that changes nothing, not an unsupported
     // value: the Guile bridge has to know Scheme's `'()` from a null pointer.
@@ -444,7 +453,7 @@ fn main() {
     );
     let document = read(&guile, &empty_prefixes);
 
-    assert_eq!(document.style.prefixes, Some(Vec::new()));
+    assert_eq!(document.style.behaviour.prefixes, Some(Vec::new()));
     assert_eq!(findings(&guile, &empty_prefixes), Vec::<String>::new());
 
     // Both spellings of an alist key cross the bridge, and a prefix value that
@@ -461,7 +470,7 @@ fn main() {
     let reported = findings(&guile, &prefix_shapes);
 
     assert_eq!(
-        document.style.prefixes,
+        document.style.behaviour.prefixes,
         Some(vec![
             ("window".to_owned(), "~".to_owned()),
             ("file".to_owned(), "/".to_owned()),
@@ -487,7 +496,7 @@ fn main() {
     let document = read(&guile, &mixed_keys);
 
     assert_eq!(
-        document.style.prefixes,
+        document.style.behaviour.prefixes,
         Some(vec![("window".to_owned(), "~".to_owned())])
     );
 
@@ -503,7 +512,7 @@ fn main() {
     );
     let document = read(&guile, &stray);
 
-    assert_eq!(document.style.settings.width, 500);
+    assert_eq!(document.style.behaviour.settings.width, 500);
     assert!(
         findings(&guile, &stray)
             .iter()
@@ -544,7 +553,7 @@ fn main() {
     assert_eq!(document.diagnostics, Vec::<String>::new());
 
     // Three inventories have to agree: the keys the checker reads, the keys the
-    // Scheme defaults produce, and the keys the starter file documents.  A key
+    // Scheme file produces, and the keys the starter file documents.  A key
     // added to one and forgotten in another fails here.
     let mut produced: Vec<String> = guile
         .style_alist()
@@ -569,8 +578,8 @@ fn main() {
         );
     }
 
-    // The language itself, checked by Guile rather than through Rust: the
-    // defaults the module declares are the defaults this program draws with.
+    // The language carries no defaults of its own: a file that names nothing
+    // produces an empty alist, and the Rust key table fills every field.
     let defaults = write(
         directory.path(),
         "defaults.scm",
@@ -578,34 +587,13 @@ fn main() {
 (use-modules (hittir config))
 (hittir!)
 
-(define (expect key value)
-  (let ((found (assq-ref (hittir-style->alist) key)))
-    (if (equal? found value)
-        #t
-        (error "expected" key value found))))
-
-(expect 'width 660)
-(expect 'height 640)
-(expect 'icon-size 24)
-(expect 'font-scale 100)
-(expect 'default-mode 'app)
-(expect 'radius 0)
-(expect 'opacity 1)
-(expect 'foreground #f)
-(expect 'font #f)
-(expect 'font-size #f)
-(expect 'icon-font #f)
-(expect 'anchor 'top)
-(expect 'margin 120)
-(expect 'result-limit 40)
-(expect 'app-limit 600)
-(expect 'web-search #f)
-(expect 'terminal #f)
-(expect 'prefixes #f)
+(unless (null? (hittir-style->alist))
+  (error "the module must not carry defaults" (hittir-style->alist)))
 
 ;; The mode the launcher opens in is read by its own accessor, because the
-;; launcher's document type has no field for it.
-(unless (equal? (hittir-default-mode) "app")
+;; launcher's document type has no field for it.  An empty file names none, so
+;; the Rust key map's default stands.
+(unless (eq? (hittir-default-mode) #f)
   (error "default mode" (hittir-default-mode)))
 
 ;; A clean file reports no findings.
@@ -614,7 +602,10 @@ fn main() {
 "##,
     );
 
-    read(&guile, &defaults);
+    assert_eq!(
+        read(&guile, &defaults).style,
+        LauncherStyle::default_style()
+    );
 
     println!("hittir config: ok");
 }

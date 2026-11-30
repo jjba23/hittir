@@ -7,7 +7,7 @@
 //! an absent field falls back to, and the versions this program refuses.
 
 use hittir::document::{decode, read};
-use hittir::style::{LauncherSettings, LauncherStyle};
+use hittir::style::{Appearance, Behaviour, LauncherSettings, LauncherStyle};
 
 /// The document the shell published for its launcher, verbatim.
 const DOCUMENTED: &str = r##"{
@@ -26,27 +26,31 @@ const DOCUMENTED: &str = r##"{
 fn the_documented_snapshot_decodes_into_a_launcher_style() {
     let document = decode(DOCUMENTED).expect("the documented snapshot decodes");
     let expected = LauncherStyle {
-        foreground: None,
-        background: Some("#181b22".to_owned()),
-        accent: None,
-        border_color: None,
-        radius: 12,
-        opacity: 0.94,
-        blur: 0,
-        shine: 0.0,
-        reflection: 0.0,
-        flare: 0.0,
-        font: None,
-        font_size: None,
-        icon_font: None,
-        css: None,
-        settings: LauncherSettings {
-            width: 660,
-            height: 640,
-            icon_size: 24,
-            font_scale: 100,
+        appearance: Appearance {
+            foreground: None,
+            background: Some("#181b22".to_owned()),
+            accent: None,
+            border_color: None,
+            radius: 12,
+            opacity: 0.94,
+            blur: 0,
+            shine: 0.0,
+            reflection: 0.0,
+            flare: 0.0,
+            font: None,
+            font_size: None,
+            icon_font: None,
+            css: None,
         },
-        ..LauncherStyle::default_style()
+        behaviour: Behaviour {
+            settings: LauncherSettings {
+                width: 660,
+                height: 640,
+                icon_size: 24,
+                font_scale: 100,
+            },
+            ..Behaviour::default()
+        },
     };
 
     assert_eq!(document.style, expected);
@@ -78,38 +82,44 @@ fn every_optional_field_is_read_from_its_wire_name() {
     }"##;
     let style = decode(text).expect("the snapshot decodes").style;
 
-    assert_eq!(style.foreground.as_deref(), Some("#e6e8ee"));
-    assert_eq!(style.background.as_deref(), Some("#181b22"));
-    assert_eq!(style.accent.as_deref(), Some("#7aa2f7"));
-    assert_eq!(style.border_color.as_deref(), Some("#2a2f3a"));
-    assert_eq!(style.radius, 18);
-    assert_eq!(style.opacity, 0.88);
-    assert_eq!(style.blur, 6);
-    assert_eq!(style.shine, 0.4);
-    assert_eq!(style.reflection, 0.3);
-    assert_eq!(style.flare, 0.2);
-    assert_eq!(style.font.as_deref(), Some("Inter 11"));
-    assert_eq!(style.font_size.as_deref(), Some("1.05em"));
-    assert_eq!(style.icon_font.as_deref(), Some("Symbols Nerd Font 12"));
-    assert_eq!(style.css.as_deref(), Some(".hittir { color: pink; }"));
-    assert_eq!(style.anchor, hittir::style::CardAnchor::Bottom);
-    assert_eq!(style.margin, 24);
-    assert_eq!(style.result_limit, 25);
-    assert_eq!(style.app_limit, 300);
+    assert_eq!(style.appearance.foreground.as_deref(), Some("#e6e8ee"));
+    assert_eq!(style.appearance.background.as_deref(), Some("#181b22"));
+    assert_eq!(style.appearance.accent.as_deref(), Some("#7aa2f7"));
+    assert_eq!(style.appearance.border_color.as_deref(), Some("#2a2f3a"));
+    assert_eq!(style.appearance.radius, 18);
+    assert_eq!(style.appearance.opacity, 0.88);
+    assert_eq!(style.appearance.blur, 6);
+    assert_eq!(style.appearance.shine, 0.4);
+    assert_eq!(style.appearance.reflection, 0.3);
+    assert_eq!(style.appearance.flare, 0.2);
+    assert_eq!(style.appearance.font.as_deref(), Some("Inter 11"));
+    assert_eq!(style.appearance.font_size.as_deref(), Some("1.05em"));
     assert_eq!(
-        style.web_search.as_deref(),
+        style.appearance.icon_font.as_deref(),
+        Some("Symbols Nerd Font 12")
+    );
+    assert_eq!(
+        style.appearance.css.as_deref(),
+        Some(".hittir { color: pink; }")
+    );
+    assert_eq!(style.behaviour.anchor, hittir::style::CardAnchor::Bottom);
+    assert_eq!(style.behaviour.margin, 24);
+    assert_eq!(style.behaviour.result_limit, 25);
+    assert_eq!(style.behaviour.app_limit, 300);
+    assert_eq!(
+        style.behaviour.web_search.as_deref(),
         Some("https://example.test/?q=")
     );
-    assert_eq!(style.terminal.as_deref(), Some("foot"));
+    assert_eq!(style.behaviour.terminal.as_deref(), Some("foot"));
     assert_eq!(
-        style.prefixes,
+        style.behaviour.prefixes,
         Some(vec![
             ("window".to_owned(), "~".to_owned()),
             ("run".to_owned(), String::new()),
         ])
     );
     assert_eq!(
-        style.settings,
+        style.behaviour.settings,
         LauncherSettings {
             width: 720,
             height: 700,
@@ -134,10 +144,13 @@ fn a_snapshot_without_a_style_still_decodes() {
 
     // An omitted opacity is an opaque card, not an invisible one, and the
     // geometry falls back to the launcher's own defaults.
-    assert_eq!(document.style.opacity, 1.0);
-    assert_eq!(document.style.radius, 0);
-    assert_eq!(document.style.background, None);
-    assert_eq!(document.style.settings, LauncherSettings::default());
+    assert_eq!(document.style.appearance.opacity, 1.0);
+    assert_eq!(document.style.appearance.radius, 0);
+    assert_eq!(document.style.appearance.background, None);
+    assert_eq!(
+        document.style.behaviour.settings,
+        LauncherSettings::default()
+    );
     assert_eq!(document.host_css, "");
 }
 
@@ -146,8 +159,11 @@ fn a_style_without_settings_falls_back_to_the_launcher_defaults() {
     let document =
         decode(r#"{"version": 1, "style": {"radius": 20}}"#).expect("the settings are optional");
 
-    assert_eq!(document.style.radius, 20);
-    assert_eq!(document.style.settings, LauncherSettings::default());
+    assert_eq!(document.style.appearance.radius, 20);
+    assert_eq!(
+        document.style.behaviour.settings,
+        LauncherSettings::default()
+    );
 }
 
 #[test]
@@ -162,11 +178,11 @@ fn keys_this_version_does_not_paint_are_ignored() {
     }"#;
     let document = decode(text).expect("an unknown key is not a reason to refuse the file");
 
-    assert_eq!(document.style.radius, 4);
-    assert_eq!(document.style.settings.width, 600);
+    assert_eq!(document.style.appearance.radius, 4);
+    assert_eq!(document.style.behaviour.settings.width, 600);
     // A key inside `settings` that this version does not know keeps the default.
     assert_eq!(
-        document.style.settings.height,
+        document.style.behaviour.settings.height,
         LauncherSettings::default().height
     );
 }
@@ -194,7 +210,7 @@ fn the_file_is_read_from_disk_and_a_missing_one_is_an_error() {
 
     let document = read(&path).expect("the snapshot is read");
 
-    assert_eq!(document.style.radius, 12);
+    assert_eq!(document.style.appearance.radius, 12);
 
     let error =
         read(&directory.path().join("absent.json")).expect_err("a missing file is an error");

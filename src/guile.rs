@@ -222,6 +222,9 @@ impl Guile {
 
         match value {
             SchemeValue::Alist(entries) => Ok(entries),
+            // The empty alist is the empty list in Scheme; a file that names
+            // no key is not an error, it is a card made of the Rust defaults.
+            SchemeValue::List(items) if items.is_empty() => Ok(Vec::new()),
             other => Err(GuileError::Evaluation(format!(
                 "(hittir-style->alist) answered {} instead of an alist",
                 describe(&other)

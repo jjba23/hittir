@@ -38,7 +38,6 @@ use hittir::host::{ClipboardPort, LauncherHost, MenuSnapshot};
 use hittir::launcher;
 use hittir::launcherkeys::LauncherKeys;
 use hittir::settings::{self, Settings};
-use hittir::style::LauncherStyle;
 
 /// The application id.  Hittir runs beside the session rather than as part of a
 /// shell, so the id names this program and not a shell.
@@ -429,41 +428,50 @@ fn print_style(options: &Options) -> Result<(), String> {
 
     report(&source.diagnostics);
     println!("source: {}", source.description);
-    println!("width: {}", launcher::clamp_width(style.settings.width));
-    println!("height: {}", launcher::clamp_height(style.settings.height));
+    println!(
+        "width: {}",
+        launcher::clamp_width(style.behaviour.settings.width)
+    );
+    println!(
+        "height: {}",
+        launcher::clamp_height(style.behaviour.settings.height)
+    );
     println!(
         "icon-size: {}",
-        launcher::clamp_icon_size(style.settings.icon_size)
+        launcher::clamp_icon_size(style.behaviour.settings.icon_size)
     );
     println!(
         "font-scale: {}",
-        launcher::clamp_font_scale(style.settings.font_scale)
+        launcher::clamp_font_scale(style.behaviour.settings.font_scale)
     );
     println!("default-mode: {default_mode}");
-    println!("foreground: {}", optional(&style.foreground));
-    println!("background: {}", optional(&style.background));
-    println!("accent: {}", optional(&style.accent));
-    println!("border-color: {}", optional(&style.border_color));
+    println!("foreground: {}", optional(&style.appearance.foreground));
+    println!("background: {}", optional(&style.appearance.background));
+    println!("accent: {}", optional(&style.appearance.accent));
+    println!("border-color: {}", optional(&style.appearance.border_color));
     println!("radius: {}", style.card_radius());
-    println!("opacity: {}", style.opacity.clamp(0.0, 1.0));
-    println!("blur: {}", style.blur);
-    println!("shine: {}", style.shine);
-    println!("reflection: {}", style.reflection);
-    println!("flare: {}", style.flare);
-    println!("font: {}", optional(&style.font));
-    println!("font-size: {}", optional(&style.font_size));
-    println!("icon-font: {}", optional(&style.icon_font));
-    println!("css: {}", optional(&style.css));
-    println!("anchor: {}", style.anchor.name());
-    println!("margin: {}", style.margin.max(0));
+    println!("opacity: {}", style.appearance.opacity.clamp(0.0, 1.0));
+    println!("blur: {}", style.appearance.blur);
+    println!("shine: {}", style.appearance.shine);
+    println!("reflection: {}", style.appearance.reflection);
+    println!("flare: {}", style.appearance.flare);
+    println!("font: {}", optional(&style.appearance.font));
+    println!("font-size: {}", optional(&style.appearance.font_size));
+    println!("icon-font: {}", optional(&style.appearance.icon_font));
+    println!("css: {}", optional(&style.appearance.css));
+    println!("anchor: {}", style.behaviour.anchor.name());
+    println!("margin: {}", style.behaviour.margin.max(0));
     println!(
         "result-limit: {}",
-        launcher::clamp_result_limit(style.result_limit)
+        launcher::clamp_result_limit(style.behaviour.result_limit)
     );
-    println!("app-limit: {}", launcher::clamp_app_limit(style.app_limit));
-    println!("web-search: {}", optional(&style.web_search));
-    println!("terminal: {}", optional(&style.terminal));
-    println!("prefixes: {}", prefixes_line(&style.prefixes));
+    println!(
+        "app-limit: {}",
+        launcher::clamp_app_limit(style.behaviour.app_limit)
+    );
+    println!("web-search: {}", optional(&style.behaviour.web_search));
+    println!("terminal: {}", optional(&style.behaviour.terminal));
+    println!("prefixes: {}", prefixes_line(&style.behaviour.prefixes));
 
     Ok(())
 }
@@ -642,7 +650,7 @@ impl Host {
 }
 
 impl LauncherHost for Host {
-    fn css(&self, _style: &LauncherStyle, _widget_id: &str) -> String {
+    fn css(&self, _appearance: &hittir::style::Appearance, _widget_id: &str) -> String {
         // The stylesheet is generated from the settings this program read --
         // the palette, the blur and the layer rule are all in one process now --
         // and it travels here so the card is repainted from one string.

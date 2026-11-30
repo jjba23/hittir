@@ -35,6 +35,7 @@ pub mod launcher;
 pub mod launcherdata;
 pub mod launcherkeys;
 pub mod launcherpanel;
+mod panelconfig;
 pub mod power;
 pub mod settings;
 pub mod sources;
@@ -44,7 +45,7 @@ pub use cliphist::Cliphist;
 pub use document::{DocumentError, LauncherDocument};
 pub use host::{ClipboardPort, ClipboardRow, ClipboardStatus, LauncherHost, MenuRow, MenuSnapshot};
 pub use launcherpanel::Launcher;
-pub use style::{LauncherSettings, LauncherStyle, SchemeValue};
+pub use style::{Appearance, Behaviour, LauncherSettings, LauncherStyle, SchemeValue};
 
 /// The version of this crate, for a host's about page.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

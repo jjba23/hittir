@@ -135,6 +135,11 @@ fn appearance_bounds() {
     assert_eq!(launcher::clamp_app_limit(0), 1);
     assert_eq!(launcher::clamp_app_limit(600), 600);
     assert_eq!(launcher::clamp_app_limit(9000), 5000);
+
+    // The two limits are independent: a browse limit does not cap a typed
+    // query, and a typed-query limit does not cap the empty entry.
+    assert_eq!(launcher::clamp_app_limit(3), 3);
+    assert_eq!(launcher::clamp_result_limit(2), 2);
 }
 
 #[test]
@@ -178,6 +183,24 @@ fn the_launcher_surface_fits_a_small_output() {
 }
 
 #[test]
+fn the_bottom_margin_matches_each_anchor() {
+    // A layer surface anchored from the top starts below a reserved top panel;
+    // a bottom-anchored surface starts at the bottom edge.  The card is hung
+    // from the bottom so a panel cannot push it down or clip it.
+    let bottom = launcher::surface_placement(1880, 1253, 500, 360, CardAnchor::Bottom, 80);
+
+    assert_eq!(bottom.bottom_margin(1253), 80);
+    assert_eq!(bottom.top + bottom.height + 80, 1253);
+
+    // Centre uses the same bottom edge, so the card is centred on the output
+    // rather than on the area left below a top panel.
+    let centered = launcher::surface_placement(1880, 1254, 500, 360, CardAnchor::Center, 80);
+
+    assert_eq!(centered.top, (1254 - 360) / 2);
+    assert_eq!(centered.bottom_margin(1254), (1254 - 360) / 2);
+}
+
+#[test]
 fn the_card_keeps_its_place_when_the_output_is_short() {
     // A card taller than the room under the top edge is pushed up, never off
     // the output: 120 would hang its bottom 40px past the edge, so it sits 40.
@@ -194,17 +217,21 @@ fn the_anchor_places_the_card_and_the_margin_measures_from_the_edge() {
     let top = launcher::surface_placement(1920, 1080, 660, 640, CardAnchor::Top, 80);
 
     assert_eq!(top.top, 80);
+    assert_eq!(top.bottom_margin(1080), 360);
 
     // Center: the card is centred and the margin has no say.
     let centered = launcher::surface_placement(1920, 1080, 660, 640, CardAnchor::Center, 200);
 
     assert_eq!(centered.top, (1080 - 640) / 2);
+    assert_eq!(centered.bottom_margin(1080), (1080 - 640) / 2);
 
-    // Bottom: the margin is the gap above the output's bottom edge.
+    // Bottom: the margin is the gap above the output's bottom edge, and the
+    // bottom edge is what a bottom layer-shell anchor uses.
     let bottom = launcher::surface_placement(1920, 1080, 660, 640, CardAnchor::Bottom, 48);
 
     assert_eq!(bottom.top, 1080 - 640 - 48);
     assert_eq!(bottom.top + bottom.height, 1080 - 48);
+    assert_eq!(bottom.bottom_margin(1080), 48);
 
     // Every anchor still centres the card horizontally and keeps it on the
     // output when the margin would put it past the edge.
@@ -214,5 +241,6 @@ fn the_anchor_places_the_card_and_the_margin_measures_from_the_edge() {
         assert_eq!(placement.left, (1280 - 660) / 2);
         assert!(placement.top >= 0);
         assert!(placement.top + placement.height <= 720);
+        assert!(placement.bottom_margin(720) >= 0);
     }
 }
