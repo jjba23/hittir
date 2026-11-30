@@ -458,3 +458,9 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 - Not verified: the card on screen in a full session, a Nix or Guix package
   build, and a snapshot changing under a running launcher (the =config-changed=
   path is unchanged from 0.3.0).
+** 0.8.3 (2026-11-30)
+
+*** Changed
+
+- The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
+
