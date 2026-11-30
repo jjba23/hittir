@@ -231,10 +231,10 @@ sudo apt install build-essential cargo rustc pkg-config libgtk-4-dev \
                  libwayland-dev
 
 ln -s packaging/debian debian
-dpkg-buildpackage -b -uc -us          # -> ../hittir_0.6.3-1_amd64.deb
+dpkg-buildpackage -b -uc -us          # -> ../hittir_0.6.4-1_amd64.deb
 rm debian
 
-sudo apt install ../hittir_0.6.3-1_amd64.deb
+sudo apt install ../hittir_0.6.4-1_amd64.deb
 #+end_src
 
 Two build-time caveats, both about the toolchain rather than about hittir: the
@@ -291,8 +291,8 @@ own source directory:
 #+begin_src sh
 topdir=$(mktemp -d)
 mkdir -p "$topdir/SOURCES"
-git archive --format=tar.gz --prefix=hittir-0.6.3/ \
-    -o "$topdir/SOURCES/hittir-0.6.3.tar.gz" HEAD
+git archive --format=tar.gz --prefix=hittir-0.6.4/ \
+    -o "$topdir/SOURCES/hittir-0.6.4.tar.gz" HEAD
 rpmbuild -bb --define "_topdir $topdir" packaging/opensuse/hittir.spec
 #+end_src
 
@@ -378,7 +378,7 @@ installation at all.
 *** Check that it works
 
 #+begin_src sh
-hittir --version               # hittir 0.6.3
+hittir --version               # hittir 0.6.4
 hittir --help                  # every flag, in one screen
 hittir --print-style           # the settings this launcher resolves
 #+end_src

@@ -16,7 +16,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "hittir";
-  version = "0.6.3";
+  version = "0.6.4";
 
   src = lib.cleanSourceWith {
     src = ./.;
