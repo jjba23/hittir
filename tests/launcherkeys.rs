@@ -68,3 +68,31 @@ fn an_unknown_mode_cannot_be_edited() {
     assert_eq!(keys.prefix("not-a-mode"), "");
     assert_eq!(keys.mode_for_text("!open"), Some(("quit", "open")));
 }
+
+#[test]
+fn a_settings_map_changes_only_the_modes_it_names() {
+    let mut keys = LauncherKeys::new();
+
+    keys.set_default_mode("clipboard");
+    keys.apply_prefixes(Some(&[
+        ("window".to_owned(), "~".to_owned()),
+        ("run".to_owned(), String::new()),
+    ]));
+
+    // The named modes changed, the built-in ones stayed, and the mode the
+    // launcher opens with survived the prefix reset.
+    assert_eq!(keys.prefix("window"), "~");
+    assert_eq!(keys.mode_for_text("~firefox"), Some(("window", "firefox")));
+    assert_eq!(keys.mode_for_text("@firefox"), None);
+    assert_eq!(keys.mode_for_text(">ls"), None);
+    assert_eq!(keys.mode_for_text("/etc"), Some(("file", "etc")));
+    assert_eq!(keys.default_mode(), "clipboard");
+
+    // A map names only the modes it changes, so an empty map and an absent one
+    // both leave the built-in prefixes alone.
+    keys.apply_prefixes(Some(&[]));
+    assert_eq!(keys.mode_for_text("/etc"), Some(("file", "etc")));
+    keys.apply_prefixes(None);
+    assert_eq!(keys.mode_for_text("/etc"), Some(("file", "etc")));
+    assert_eq!(keys.prefix("window"), "@");
+}

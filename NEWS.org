@@ -9,6 +9,80 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 *[Unreleased]
 
+** v0.7.0 (2026-11-30)
+
+*** The settings language
+
+- *A settings file is now a composition, not one call.* Each `(hittir! ...)`
+  sets the keys it names and leaves every other key as the previous call left
+  it; the first call starts from the defaults. A palette, a shared fragment and
+  a machine-specific override are three short lines instead of one call that
+  repeats everything. A reload still starts from the defaults, so a deleted key
+  gets its default back.
+- *Eight palettes are one word each.* `#:palette 'nord` (also `gruvbox-dark`,
+  `catppuccin-mocha`, `tokyo-night`, `rose-pine`, `dracula`, `solarized-dark`
+  and `solarized-light`) sets the four colours a theme differs in, and an
+  explicit key beside it wins. `(hittir-palette 'nord)` returns the same four
+  as a keyword list for a file that composes them by hand.
+- *`(hittir-include "fragment.scm")` splits a settings file.* A relative path
+  resolves against the including file's directory, includes nest, the included
+  forms see the includer's module, and a file that would include itself is
+  refused by name instead of looping.
+- *The language reports what it could not use.* `(hittir-diagnostics)` returns
+  the findings of the loaded file -- an unknown key, a missing value, a value
+  of the wrong type, a value that was clamped, an unknown anchor, mode or
+  palette, a duplicate prefix -- and `hittir --check-config` prints them and
+  exits 1 when there is at least one. A resident launcher prints the same lines
+  to standard error after a save, so a typo is no longer silent.
+- *More of the launcher is configurable.* `#:anchor` (`'top`, `'center`,
+  `'bottom`) and `#:margin` place the card; `#:result-limit` and `#:app-limit`
+  bound the ranked list; `#:web-search` replaces the `?` mode's base URL;
+  `#:terminal` replaces `$TERMINAL` for SSH rows; and `#:prefixes` moves a mode
+  to another key (`""` disables one). The hint bar is rebuilt from the prefix
+  map, so it never advertises a key the card does not read.
+- *`hittir --dump-default-config` writes a starter file.* A complete, commented
+  settings file with every key at its default, produced without a display or
+  Guile, and it reads back as the defaults.
+
+*** Changed
+
+- An unknown key, or a value this version cannot use, is now *reported* rather
+  than only ignored. The file still loads and the launcher still draws: the
+  findings are the other half of the forward-compatibility rule.
+- `--print-style` prints the placement, the limits, the web base, the terminal
+  and the prefix map beside the values it already printed, and sends findings
+  to standard error.
+- A snapshot (`launcher.json`) may carry `anchor`, `margin`, `result_limit`,
+  `app_limit`, `web_search`, `terminal` and `prefixes`, so a shell's snapshot
+  and a Scheme settings file describe the same card.
+- `LauncherStyle::default()` now has the launcher's real opacity, placement and
+  limits instead of zeroes; `default_style()` is the same value under the name
+  the program uses.
+- *Library API*: `Settings::read` answers `LoadedConfig` (the document and its
+  findings), `Settings::style_alist` exposes the raw alist a file produced, and
+  `LauncherStyle` gains `anchor`, `margin`, `result_limit`, `app_limit`,
+  `web_search`, `terminal` and `prefixes`. `surface_placement` takes the anchor
+  and the margin, `CardAnchor` lives in `launcher` (re-exported by `style`),
+  and `style::diagnose` checks an alist without Guile.
+
+*** Docs
+
+- *`docs/comparison.org` compares hittir with rofi, fuzzel, wofi, anyrun, tofi
+  and walker*, language by language and feature by feature, and says plainly
+  where hittir is behind and what each gap would cost.
+- *The README's configuration chapter was rewritten* around the composition
+  rule, the palettes, the includes, the every-key table and `--check-config`.
+
+*** Verified
+
+- `cargo fmt --all --check`, `cargo clippy --all-targets --locked -- -D
+  warnings` and `cargo test --locked`: 115 tests, including the Guile harness
+  that reads a real settings file on a real libguile.
+- The three headless paths round-trip, now also covered by five black-box
+  tests that run the real binary: `--dump-default-config` into `--check-config`
+  answers `ok`, a file with a typo and a clamped value answers two findings and
+  exit 1, and `--print-style` prints the resolved values.
+
 ** v0.6.4 (2026-11-30)
 
 *** Changed

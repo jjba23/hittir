@@ -35,6 +35,8 @@ use hittir::actions;
 use hittir::cliphist::Cliphist;
 use hittir::document::{self, LauncherDocument};
 use hittir::host::{ClipboardPort, LauncherHost, MenuSnapshot};
+use hittir::launcher;
+use hittir::launcherkeys::LauncherKeys;
 use hittir::settings::{self, Settings};
 use hittir::style::LauncherStyle;
 
@@ -62,6 +64,11 @@ Usage: hittir [OPTIONS]
   --night-light      ask dusk to flip its night light
   --print-style      print the settings this launcher resolved and exit,
                      without needing a display
+  --check-config     read the --config settings file and report what it
+                     cannot use; exits unsuccessfully when there is a finding
+  --dump-default-config
+                     print a complete settings file that describes the
+                     defaults and exit, without a display or Guile
   --version          print the version and exit
   --help             print this help and exit
 
@@ -118,6 +125,12 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Ok(Startup::CheckConfig(options)) => check_config(&options),
+        Ok(Startup::DumpConfig) => {
+            print!("{}", settings::default_config_source());
+
+            ExitCode::SUCCESS
+        }
         Err(message) => {
             eprintln!("hittir: {message}");
             eprint!("{USAGE}");
@@ -265,6 +278,8 @@ fn start(application: &gtk::Application, options: Options, guile: Option<Rc<Sett
         }
     };
 
+    report(&source.diagnostics);
+
     let host = Host::new(&source.document.host_css);
     let launcher = Launcher::new(application, &source.document.style, host.clone());
 
@@ -314,6 +329,9 @@ struct Source {
     document: LauncherDocument,
     /// The mode the configuration chose, when it chose one.
     default_mode: Option<String>,
+    /// What the file said that the launcher could not use.  A clean file has
+    /// none; a file with a typo says so on stderr and still draws.
+    diagnostics: Vec<String>,
     /// The file the card came from, for `--print-style`.
     description: String,
 }
@@ -323,8 +341,17 @@ impl Source {
         Self {
             document: settings::default_document(),
             default_mode: None,
+            diagnostics: Vec::new(),
             description: "defaults".to_owned(),
         }
+    }
+}
+
+/// Print findings the way a launcher reports a problem: one line each, on
+/// standard error, so a card that is still drawn does not hide them.
+fn report(diagnostics: &[String]) {
+    for diagnostic in diagnostics {
+        eprintln!("hittir: {diagnostic}");
     }
 }
 
@@ -346,6 +373,7 @@ fn source(
         return Ok(Source {
             document,
             default_mode: None,
+            diagnostics: Vec::new(),
             description: format!("snapshot {}", settings_path.display()),
         });
     }
@@ -361,12 +389,13 @@ fn source(
         ));
     };
 
-    let document = guile.read(config_path)?;
+    let loaded = guile.read(config_path)?;
     let default_mode = guile.default_mode();
 
     Ok(Source {
-        document,
+        document: loaded.document,
         default_mode,
+        diagnostics: loaded.diagnostics,
         description: format!("config {}", config_path.display()),
     })
 }
@@ -382,24 +411,41 @@ fn print_style(options: &Options) -> Result<(), String> {
     let source = source(&options.settings, &options.config, Some(&guile))?;
     let style = &source.document.style;
 
+    // These are the values the card is drawn with, not the raw numbers the file
+    // asked for: `--check-config` names the differences, and a consultation
+    // that answered 900 for a 500-row card would be answering a question nobody
+    // asked.  The compositor-only effects stay as written, because this
+    // program does not draw them at all.  `margin` also stays as configured:
+    // it is measured against the output the card opens on, and this mode has
+    // no output to measure against.
+    let keys = LauncherKeys::default();
+    let built_in_mode = keys.default_mode();
+    let configured_mode = source.default_mode.as_deref().unwrap_or(built_in_mode);
+    let default_mode = if LauncherKeys::is_mode(configured_mode) {
+        configured_mode
+    } else {
+        built_in_mode
+    };
+
+    report(&source.diagnostics);
     println!("source: {}", source.description);
-    println!("width: {}", style.settings.width);
-    println!("height: {}", style.settings.height);
-    println!("icon-size: {}", style.settings.icon_size);
-    println!("font-scale: {}", style.settings.font_scale);
+    println!("width: {}", launcher::clamp_width(style.settings.width));
+    println!("height: {}", launcher::clamp_height(style.settings.height));
     println!(
-        "default-mode: {}",
-        source
-            .default_mode
-            .as_deref()
-            .unwrap_or(hittir::launcherkeys::LauncherKeys::default().default_mode())
+        "icon-size: {}",
+        launcher::clamp_icon_size(style.settings.icon_size)
     );
+    println!(
+        "font-scale: {}",
+        launcher::clamp_font_scale(style.settings.font_scale)
+    );
+    println!("default-mode: {default_mode}");
     println!("foreground: {}", optional(&style.foreground));
     println!("background: {}", optional(&style.background));
     println!("accent: {}", optional(&style.accent));
     println!("border-color: {}", optional(&style.border_color));
-    println!("radius: {}", style.radius);
-    println!("opacity: {}", style.opacity);
+    println!("radius: {}", style.card_radius());
+    println!("opacity: {}", style.opacity.clamp(0.0, 1.0));
     println!("blur: {}", style.blur);
     println!("shine: {}", style.shine);
     println!("reflection: {}", style.reflection);
@@ -408,8 +454,82 @@ fn print_style(options: &Options) -> Result<(), String> {
     println!("font-size: {}", optional(&style.font_size));
     println!("icon-font: {}", optional(&style.icon_font));
     println!("css: {}", optional(&style.css));
+    println!("anchor: {}", style.anchor.name());
+    println!("margin: {}", style.margin.max(0));
+    println!(
+        "result-limit: {}",
+        launcher::clamp_result_limit(style.result_limit)
+    );
+    println!("app-limit: {}", launcher::clamp_app_limit(style.app_limit));
+    println!("web-search: {}", optional(&style.web_search));
+    println!("terminal: {}", optional(&style.terminal));
+    println!("prefixes: {}", prefixes_line(&style.prefixes));
 
     Ok(())
+}
+
+/// The mode-prefix map the way `--print-style` writes one: `-` for the built-in
+/// map, `mode=prefix` pairs otherwise, and an empty line when every prefix is
+/// disabled.
+fn prefixes_line(prefixes: &Option<Vec<(String, String)>>) -> String {
+    match prefixes {
+        None => "-".to_owned(),
+        Some(entries) => entries
+            .iter()
+            .map(|(mode, prefix)| format!("{mode}={prefix}"))
+            .collect::<Vec<_>>()
+            .join(","),
+    }
+}
+
+/// `--check-config`: read the settings file the way the launcher does, print
+/// every finding, and answer a failed exit status when there is one.  A typo in
+/// a key is otherwise invisible -- the launcher ignores what it does not know --
+/// and this is the mode that makes it loud.
+fn check_config(options: &Options) -> ExitCode {
+    let path = &options.config;
+
+    if !path.is_file() {
+        eprintln!("hittir: no settings file at {}", path.display());
+
+        return ExitCode::FAILURE;
+    }
+
+    let guile = match Settings::open() {
+        Ok(guile) => guile,
+        Err(message) => {
+            eprintln!("hittir: {message}");
+
+            return ExitCode::FAILURE;
+        }
+    };
+
+    match guile.read(path) {
+        Ok(loaded) => {
+            for diagnostic in &loaded.diagnostics {
+                println!("{diagnostic}");
+            }
+
+            if loaded.diagnostics.is_empty() {
+                println!("ok: {} has no findings", path.display());
+
+                ExitCode::SUCCESS
+            } else {
+                eprintln!(
+                    "hittir: {} finding(s) in {}",
+                    loaded.diagnostics.len(),
+                    path.display()
+                );
+
+                ExitCode::FAILURE
+            }
+        }
+        Err(message) => {
+            eprintln!("hittir: {message}");
+
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// An optional value the way `--print-style` writes one: `-` for a key the
@@ -475,6 +595,7 @@ impl Runtime {
     fn reload(&self) {
         match source(&self.settings, &self.config, self.guile.as_deref()) {
             Ok(source) => {
+                report(&source.diagnostics);
                 self.host.set_css(source.document.host_css);
 
                 if let Some(launcher) = Launcher::current() {
@@ -552,6 +673,8 @@ struct Options {
     session_menu: bool,
     /// `--launcher`: open the overlay in its default mode.
     launcher: bool,
+    /// `--check-config`: read the settings file and report its findings.
+    check_config: bool,
 }
 
 impl Options {
@@ -574,6 +697,8 @@ impl Options {
         let mut session_menu = false;
         let mut launcher = false;
         let mut print_style = false;
+        let mut check_config = false;
+        let mut dump_default_config = false;
         let mut verb: Option<Verb> = None;
         let mut index = 0;
 
@@ -592,6 +717,8 @@ impl Options {
                 "--notifications" | "-n" => choose(&mut verb, Verb::Notifications, argument)?,
                 "--night-light" => choose(&mut verb, Verb::NightLight, argument)?,
                 "--print-style" => print_style = true,
+                "--check-config" => check_config = true,
+                "--dump-default-config" => dump_default_config = true,
                 "--version" | "-V" => return Ok(Startup::Version),
                 "--help" | "-h" => return Ok(Startup::Help),
                 other => return Err(format!("unknown option {other:?}")),
@@ -612,10 +739,13 @@ impl Options {
             menu,
             session_menu,
             launcher,
+            check_config,
         };
 
         Ok(match verb {
             Some(verb) => Startup::Action(verb, options),
+            None if dump_default_config => Startup::DumpConfig,
+            None if check_config => Startup::CheckConfig(options),
             None if print_style => Startup::PrintStyle(options),
             None => Startup::Run(options),
         })
@@ -628,6 +758,10 @@ enum Startup {
     Run(Options),
     /// Print the settings this launcher resolves and exit, without a display.
     PrintStyle(Options),
+    /// Report what the settings file says that this launcher cannot use.
+    CheckConfig(Options),
+    /// Print a complete settings file that describes the defaults.
+    DumpConfig,
     /// Run one program and exit: a lock screen, the settings file, the
     /// notification centre or the night light.
     Action(Verb, Options),

@@ -16,7 +16,7 @@
 #
 
 Name:           hittir
-Version:        0.6.4
+Version:        0.7.0
 Release:        0
 Summary:        Searchable launcher for Wayland, written in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -93,6 +93,9 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/hittir
 
 %changelog
+* Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.7.0
+- New upstream release: composable Scheme settings, palettes, includes,
+  placement, prefix map, limits, --check-config and --dump-default-config
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.6.4
 - Every badge in badges/ is the crystal-glass set of ggg 2.4.0
 * Sun Nov 29 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.6.3

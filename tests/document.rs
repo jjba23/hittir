@@ -46,6 +46,7 @@ fn the_documented_snapshot_decodes_into_a_launcher_style() {
             icon_size: 24,
             font_scale: 100,
         },
+        ..LauncherStyle::default_style()
     };
 
     assert_eq!(document.style, expected);
@@ -67,6 +68,10 @@ fn every_optional_field_is_read_from_its_wire_name() {
         "shine": 0.4, "reflection": 0.3, "flare": 0.2,
         "font": "Inter 11", "font_size": "1.05em", "icon_font": "Symbols Nerd Font 12",
         "css": ".hittir { color: pink; }",
+        "anchor": "bottom", "margin": 24,
+        "result_limit": 25, "app_limit": 300,
+        "web_search": "https://example.test/?q=", "terminal": "foot",
+        "prefixes": {"window": "~", "run": ""},
         "settings": {"width": 720, "height": 700, "icon_size": 32, "font_scale": 115}
       },
       "host_css": "window#whelk-hittir-main .hittir { }"
@@ -87,6 +92,22 @@ fn every_optional_field_is_read_from_its_wire_name() {
     assert_eq!(style.font_size.as_deref(), Some("1.05em"));
     assert_eq!(style.icon_font.as_deref(), Some("Symbols Nerd Font 12"));
     assert_eq!(style.css.as_deref(), Some(".hittir { color: pink; }"));
+    assert_eq!(style.anchor, hittir::style::CardAnchor::Bottom);
+    assert_eq!(style.margin, 24);
+    assert_eq!(style.result_limit, 25);
+    assert_eq!(style.app_limit, 300);
+    assert_eq!(
+        style.web_search.as_deref(),
+        Some("https://example.test/?q=")
+    );
+    assert_eq!(style.terminal.as_deref(), Some("foot"));
+    assert_eq!(
+        style.prefixes,
+        Some(vec![
+            ("window".to_owned(), "~".to_owned()),
+            ("run".to_owned(), String::new()),
+        ])
+    );
     assert_eq!(
         style.settings,
         LauncherSettings {

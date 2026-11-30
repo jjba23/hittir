@@ -16,7 +16,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "hittir";
-  version = "0.6.4";
+  version = "0.7.0";
 
   src = lib.cleanSourceWith {
     src = ./.;
@@ -64,6 +64,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     install -d $out/share/guile/site/3.0
     cp -R $src/scheme/hittir $out/share/guile/site/3.0/hittir
     install -Dm644 README.org $out/share/doc/hittir/README.org
+    # README.org links the banner, badges and comparison; keep them beside it.
+    cp -R docs $out/share/doc/hittir/docs
+    cp -R badges $out/share/doc/hittir/badges
     install -Dm644 LICENSE $out/share/licenses/hittir/LICENSE
 
     runHook postInstall

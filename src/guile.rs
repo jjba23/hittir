@@ -114,6 +114,10 @@ pub struct Guile {
     false_value: sys::Scm,
     describe: Root,
     symbol_predicate: Root,
+    /// `(lambda (value) (null? value))`: Scheme's empty list is a non-null
+    /// singleton, so the C-level pointer check cannot see it.  Asking Guile is
+    /// both correct and portable across Guile's representation.
+    null_predicate: Root,
     _thread_bound: PhantomData<*mut ()>,
 }
 
@@ -137,12 +141,14 @@ impl Guile {
             "(lambda (args) (with-output-to-string (lambda () (write args))))",
         )?);
         let symbol_predicate = Root::new(eval_raw("(lambda (value) (symbol? value))")?);
+        let null_predicate = Root::new(eval_raw("(lambda (value) (null? value))")?);
 
         let runtime = Self {
             true_value,
             false_value,
             describe,
             symbol_predicate,
+            null_predicate,
             _thread_bound: PhantomData,
         };
 
@@ -183,12 +189,22 @@ impl Guile {
     /// The style a previous file described is forgotten first, so a file that
     /// says nothing yields the defaults instead of the card of the file before
     /// it: `(hittir config)` outlives one evaluation, and reloading is normal.
+    ///
+    /// The module is imported and told the file's path before the file itself
+    /// runs: `(hittir-include "fragment.scm")` resolves against the file that
+    /// asks for it, and the file that includes itself is refused rather than
+    /// read forever.
     pub fn load(&self, config: &Path) -> Result<(), GuileError> {
         let source = std::fs::read_to_string(config).map_err(|error| {
             GuileError::Evaluation(format!("could not read {}: {error}", config.display()))
         })?;
 
         self.reset();
+
+        self.eval(&format!(
+            "(use-modules (hittir config))\n(hittir-config-file! {})",
+            scheme_string_literal(&config.display().to_string())
+        ))?;
 
         self.eval(&source)
     }
@@ -227,6 +243,32 @@ impl Guile {
         match self.value(value)? {
             SchemeValue::Text(mode) | SchemeValue::Symbol(mode) => Ok(Some(mode)),
             _ => Ok(None),
+        }
+    }
+
+    /// The findings the loaded configuration collected: keys this version does
+    /// not read, values it could not use, includes it could not find.  A
+    /// settings file that has no findings answers an empty list.
+    pub fn diagnostics(&self) -> Vec<String> {
+        let value = self.catch(|| {
+            let procedure = sys::public_ref(c"hittir config", c"hittir-diagnostics");
+
+            Ok(sys::call_0(procedure))
+        });
+        let Ok(value) = value else {
+            return Vec::new();
+        };
+        let _root = Root::new(value);
+
+        match self.value(value) {
+            Ok(SchemeValue::List(items)) => items
+                .into_iter()
+                .filter_map(|item| match item {
+                    SchemeValue::Text(line) => Some(line),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
         }
     }
 
@@ -330,26 +372,26 @@ impl Guile {
             return Ok(SchemeValue::Symbol(self.symbol_text(value)?));
         }
 
-        if value.is_null() {
+        let is_nil = self.catch(|| Ok(sys::call_1(self.null_predicate.value, value)))?;
+
+        if is_nil != self.false_value {
             return Ok(SchemeValue::List(Vec::new()));
         }
 
         if sys::is_pair(value) {
             let first = sys::car(value);
             let first_is_pair = sys::is_pair(first);
-            let first_is_symbol = if first_is_pair {
-                let symbol =
-                    self.catch(|| Ok(sys::call_1(self.symbol_predicate.value, sys::car(first))))?;
-
-                symbol != self.false_value
+            let first_is_key = if first_is_pair {
+                self.alist_key(sys::car(first))?.is_some()
             } else {
                 false
             };
 
             // A list whose first element is a keyed pair is an alist.  A list of
             // alists does not start that way, so the two shapes stay
-            // distinguishable without a marker.
-            if first_is_symbol {
+            // distinguishable without a marker.  Keys may be symbols or
+            // strings, as both spell a mode name in Scheme.
+            if first_is_key {
                 return self.alist(value).map(SchemeValue::Alist);
             }
 
@@ -384,10 +426,12 @@ impl Guile {
             let entry = sys::car(cursor);
 
             if sys::is_pair(entry) {
-                let key = sys::car(entry);
-                let value = sys::cdr(entry);
-
-                values.push((self.symbol_text(key)?, self.value(value)?));
+                // A key that is neither a symbol nor a string cannot name a
+                // mode.  Skip the entry -- and keep walking: the cursor moves
+                // once per turn, whatever the key was.
+                if let Some(key) = self.alist_key(sys::car(entry))? {
+                    values.push((key, self.value(sys::cdr(entry))?));
+                }
             }
 
             cursor = sys::cdr(cursor);
@@ -401,6 +445,22 @@ impl Guile {
         }
 
         Ok(values)
+    }
+
+    /// One alist key as text, when it can name a mode.  Symbols and strings
+    /// both spell a mode name in Scheme; anything else is not a key.
+    fn alist_key(&self, key: sys::Scm) -> Result<Option<String>, GuileError> {
+        if sys::is_string(key) {
+            return self.text(key).map(Some);
+        }
+
+        let symbol = self.catch(|| Ok(sys::call_1(self.symbol_predicate.value, key)))?;
+
+        if symbol == self.false_value {
+            return Ok(None);
+        }
+
+        self.symbol_text(key).map(Some)
     }
 }
 

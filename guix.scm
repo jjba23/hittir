@@ -21,7 +21,7 @@
 (define-public hittir
   (package
     (name "hittir")
-    (version "0.6.0")
+    (version "0.7.0")
     (source
      (local-file %source-dir
                  #:recursive? #t
@@ -49,6 +49,11 @@
                                             "/share/guile/site/3.0/hittir"))
                (install-file "README.org"
                              (string-append out "/share/doc/hittir"))
+               ;; README.org links the banner, badges and comparison.
+               (copy-recursively "docs"
+                                 (string-append out "/share/doc/hittir/docs"))
+               (copy-recursively "badges"
+                                 (string-append out "/share/doc/hittir/badges"))
                (install-file "LICENSE"
                              (string-append out "/share/licenses/hittir"))))))))
     (native-inputs (list guile-3.0 pkg-config))

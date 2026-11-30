@@ -19,8 +19,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::document::LauncherDocument;
-use crate::guile::{Guile, GuileError};
-use crate::style::{self, LauncherStyle};
+use crate::guile::{Guile, GuileError, scheme_string_literal};
+use crate::style::{self, LauncherStyle, SchemeValue};
 
 /// The settings file a launcher reads when no path is given.
 pub fn default_config_path() -> PathBuf {
@@ -91,8 +91,9 @@ impl Settings {
         Ok(Self { guile })
     }
 
-    /// Read `config` and return the card it describes, ready to draw.
-    pub fn read(&self, config: &Path) -> Result<LauncherDocument, String> {
+    /// Read `config` and return the card it describes, ready to draw, with the
+    /// findings the file produced.
+    pub fn read(&self, config: &Path) -> Result<LoadedConfig, String> {
         if !config.is_file() {
             return Err(format!("no settings file at {}", config.display()));
         }
@@ -101,12 +102,28 @@ impl Settings {
             .load(config)
             .map_err(|error| describe(&format!("read {}", config.display()), error))?;
 
-        let alist = self
-            .guile
-            .style()
-            .map_err(|error| describe("read the style", error))?;
+        let alist = self.style_alist()?;
 
-        Ok(document_for(LauncherStyle::from_alist(&alist)))
+        // Two kinds of finding, in the order they were met: what the Scheme
+        // language refused (an unknown key, a missing value, a file that could
+        // not be included) and what the Rust side had to clamp or ignore.
+        let mut diagnostics = self.guile.diagnostics();
+
+        diagnostics.extend(style::diagnose(&alist));
+
+        Ok(LoadedConfig {
+            document: document_for(LauncherStyle::from_alist(&alist)),
+            diagnostics,
+        })
+    }
+
+    /// The style alist the file last read built, before it is turned into a
+    /// card.  Exposed so a host -- or a test -- can see exactly which keys the
+    /// settings language produced.
+    pub fn style_alist(&self) -> Result<Vec<(String, SchemeValue)>, String> {
+        self.guile
+            .style()
+            .map_err(|error| describe("read the style", error))
     }
 
     /// The mode the configuration last read opens in, when it chose one.
@@ -115,10 +132,109 @@ impl Settings {
     }
 }
 
+/// One settings file, read: the card it describes and what was wrong with it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LoadedConfig {
+    pub document: LauncherDocument,
+    /// Lines a person can act on, oldest first.  Empty for a clean file.
+    pub diagnostics: Vec<String>,
+}
+
 /// The card a configuration-less program draws: the launcher's own defaults,
 /// with the stylesheet this crate can produce for them.
 pub fn default_document() -> LauncherDocument {
     document_for(LauncherStyle::default_style())
+}
+
+/// A complete settings file that describes the defaults.
+///
+/// `hittir --dump-default-config` prints this, which is how a user starts a
+/// file with every key in front of them instead of copying a key list out of
+/// the manual.  It is a real settings file: reading it back yields
+/// [`LauncherStyle::default_style`].
+pub fn default_config_source() -> String {
+    let style = LauncherStyle::default_style();
+    let text = |value: &Option<String>| match value {
+        Some(value) => scheme_string_literal(value),
+        None => "#f".to_owned(),
+    };
+
+    format!(
+        "\
+;; hittir settings -- the launcher's own configuration.
+;;
+;; This file describes the card hittir draws when it is told nothing.  Every
+;; key is optional; a key you remove goes back to the default written here.
+;; `hittir --check-config' reads the file and reports what it cannot use, and
+;; `hittir --print-style' prints the values it resolved.
+;;
+;; A palette is one word for the four colours: put `#:palette 'nord' beside the
+;; keys below, or compose one by hand with `(hittir-palette 'nord)'.  The names
+;; are: nord, gruvbox-dark, catppuccin-mocha, tokyo-night, rose-pine, dracula,
+;; solarized-dark and solarized-light.
+;;
+;; A fragment of another file is `(hittir-include \"fragment.scm\")', resolved
+;; against this file's directory.  Calls to `hittir!' compose, so a fragment may
+;; set one key without undoing the rest.
+
+(use-modules (hittir config))
+
+(hittir!
+ #:width {width}
+ #:height {height}
+ #:icon-size {icon_size}
+ #:font-scale {font_scale}
+ #:default-mode '{default_mode}
+ #:foreground {foreground}
+ #:background {background}
+ #:accent {accent}
+ #:border-color {border_color}
+ #:radius {radius}
+ #:opacity {opacity}
+ #:blur {blur}
+ #:shine {shine}
+ #:reflection {reflection}
+ #:flare {flare}
+ #:font {font}
+ #:font-size {font_size}
+ #:icon-font {icon_font}
+ #:css {css}
+ #:anchor '{anchor}
+ #:margin {margin}
+ #:result-limit {result_limit}
+ #:app-limit {app_limit}
+ #:web-search {web_search}
+ #:terminal {terminal}
+ ;; A prefix map names only the modes it changes; `\"\"' disables one.
+ #:prefixes {prefixes})
+",
+        width = style.settings.width,
+        height = style.settings.height,
+        icon_size = style.settings.icon_size,
+        font_scale = style.settings.font_scale,
+        default_mode = "app",
+        foreground = text(&style.foreground),
+        background = text(&style.background),
+        accent = text(&style.accent),
+        border_color = text(&style.border_color),
+        radius = style.radius,
+        opacity = style.opacity,
+        blur = style.blur,
+        shine = style.shine,
+        reflection = style.reflection,
+        flare = style.flare,
+        font = text(&style.font),
+        font_size = text(&style.font_size),
+        icon_font = text(&style.icon_font),
+        css = text(&style.css),
+        anchor = style.anchor.name(),
+        margin = style.margin,
+        result_limit = style.result_limit,
+        app_limit = style.app_limit,
+        web_search = text(&style.web_search),
+        terminal = text(&style.terminal),
+        prefixes = "#f",
+    )
 }
 
 /// The snapshot shape the rest of the program already knows, built from a

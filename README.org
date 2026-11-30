@@ -14,12 +14,12 @@ hosts, arithmetic, clipboard history and the session menu -- all in one card
 that you configure in Scheme.
 #+end_quote
 
-[[./badges/license-mit.svg]] [[./badges/version-0.6.3.svg]] [[./badges/tests-99-passing.svg]] [[./badges/rust-1.92+.svg]] [[./badges/gtk-4.18+.svg]]
+[[./badges/license-mit.svg]] [[./badges/version-0.7.0.svg]] [[./badges/tests-115-passing.svg]] [[./badges/rust-1.92+.svg]] [[./badges/gtk-4.18+.svg]]
 [[./badges/guile-3.0.svg]] [[./badges/wayland-layer-shell.svg]] [[./badges/guix-package.svg]] [[./badges/nix-package.svg]] [[./badges/prs-welcome.svg]]
 
 (hittir is pronounced something like /ˈhɪt.tɪr/; it is Old Norse for *finder*,
 which is the whole job description. The badges above are honest static badges:
-there is no CI pipeline to point at, just ~99 tests you can run yourself in one
+there is no CI pipeline to point at, just ~115 tests you can run yourself in one
 command -- see [[*Build and test][Build and test]].)
 
 ** What is hittir?
@@ -55,6 +55,19 @@ things:
   =hasp=; notifications are =chime=; the night light is =dusk=. Nothing is
   linked and nothing is required -- a missing tool is reported, and the rest of
   the launcher keeps working.
+
+** How it compares
+
+rofi is the benchmark, and its rasi language is a small CSS with inheritance,
+imports and media queries. fuzzel is the fast, flat INI. wofi is GTK CSS with a
+key/value config. anyrun is a plugin host in RON. tofi is a minimal dmenu.
+walker is a provider platform in TOML. hittir's place in that row is not the
+biggest feature list -- it is the configuration *language*: Scheme, evaluated
+in the launcher's own process, with composition, palettes, includes and a
+checker that tells you what a file got wrong.
+
+[[file:docs/comparison.org][docs/comparison.org]] compares all seven, language by language and feature by
+feature, including a section on where hittir is deliberately behind.
 
 ** Features
 
@@ -231,10 +244,10 @@ sudo apt install build-essential cargo rustc pkg-config libgtk-4-dev \
                  libwayland-dev
 
 ln -s packaging/debian debian
-dpkg-buildpackage -b -uc -us          # -> ../hittir_0.6.4-1_amd64.deb
+dpkg-buildpackage -b -uc -us          # -> ../hittir_0.7.0-1_amd64.deb
 rm debian
 
-sudo apt install ../hittir_0.6.4-1_amd64.deb
+sudo apt install ../hittir_0.7.0-1_amd64.deb
 #+end_src
 
 Two build-time caveats, both about the toolchain rather than about hittir: the
@@ -291,8 +304,8 @@ own source directory:
 #+begin_src sh
 topdir=$(mktemp -d)
 mkdir -p "$topdir/SOURCES"
-git archive --format=tar.gz --prefix=hittir-0.6.4/ \
-    -o "$topdir/SOURCES/hittir-0.6.4.tar.gz" HEAD
+git archive --format=tar.gz --prefix=hittir-0.7.0/ \
+    -o "$topdir/SOURCES/hittir-0.7.0.tar.gz" HEAD
 rpmbuild -bb --define "_topdir $topdir" packaging/opensuse/hittir.spec
 #+end_src
 
@@ -378,7 +391,7 @@ installation at all.
 *** Check that it works
 
 #+begin_src sh
-hittir --version               # hittir 0.6.4
+hittir --version               # hittir 0.7.0
 hittir --help                  # every flag, in one screen
 hittir --print-style           # the settings this launcher resolves
 #+end_src
@@ -464,7 +477,9 @@ the entry. The footer always shows the hint bar:
 A prefix is a *mode selector*, not part of the query: typing =% blog= lists SSH
 hosts matching =blog=, and the query the mode sees is =blog=. The longest
 matching prefix wins, so a prefix may be longer than one character. Application
-mode has the empty prefix: it is what is left when no prefix matched.
+mode has the empty prefix: it is what is left when no prefix matched. The map
+above is the default: =#:prefixes= moves a mode to another key and the hint bar
+follows, so the footer never advertises a key the card does not read.
 
 *** Keyboard
 
@@ -515,6 +530,8 @@ Usage: hittir [OPTIONS]
 | =--notifications=, =-n= | ask the notification centre to toggle (=chime --toggle=)                   |
 | =--night-light=         | ask the night light to flip (=dusk --toggle=)                              |
 | =--print-style=         | print the settings this launcher resolved and exit, without needing a display |
+| =--check-config=        | read the settings file and report what it cannot use; exits unsuccessfully when there is a finding |
+| =--dump-default-config=  | print a complete settings file that describes the defaults and exit, without a display or Guile |
 | =--version=, =-V=       | print the version and exit, without needing a display                     |
 | =--help=, =-h=          | print the help and exit, without needing a display                        |
 
@@ -592,24 +609,23 @@ beside whoever called it:
 #+begin_src scheme
 (use-modules (hittir config))
 
-(hittir! #:width 660
-         #:height 640
-         #:icon-size 24
-         #:font-scale 100
-         #:default-mode 'app
-         #:foreground "#e6e8ef"
-         #:background "rgba(18, 20, 26, 0.94)"
-         #:accent "#7aa2f7"
-         #:border-color "rgba(122, 162, 247, 0.28)"
-         #:radius 16
-         #:opacity 0.94
-         #:blur 0
-         #:shine 0
-         #:reflection 0
-         #:flare 0
-         #:font #f
-         #:font-size #f
-         #:icon-font #f)
+;; Start from a palette.  The eight names are listed below; a key
+;; beside the palette wins over it.
+(hittir! #:palette 'nord
+         #:width 700
+         #:height 620
+         #:anchor 'bottom
+         #:margin 64
+         #:font-scale 105)
+
+;; Calls compose: this one changes three keys and leaves the rest alone.
+(hittir! #:prefixes '((window . "~") (run . ""))
+         #:terminal "foot"
+         #:web-search "https://search.example/?q=")
+
+;; Another file, resolved against this file's directory.  It may call
+;; `hittir!' too; its keys land on the card described above.
+(hittir-include "work.scm")
 #+end_src
 
 Every key is optional; a file that says nothing yields the defaults below.
@@ -637,13 +653,72 @@ Every key is optional; a file that says nothing yields the defaults below.
 | =#:font-size=      | string  | unset   | the card's base font size, as a CSS length                   |
 | =#:icon-font=      | string  | unset   | the font family the icons come from                          |
 | =#:css=            | string  | unset   | a stylesheet of your own, used instead of the generated one  |
+| =#:anchor=         | symbol  | ='top=  | where the card sits: ='top=, ='center= or ='bottom=          |
+| =#:margin=         | integer | =120=   | the gap from the anchored edge, in pixels                    |
+| =#:result-limit=   | integer | =40=    | how many matches a typed query asks for (=1=..=500=)         |
+| =#:app-limit=      | integer | =600=   | how many applications an empty entry lists (=1=..=5000=)     |
+| =#:web-search=     | string  | unset   | the URL a =?= query is appended to                           |
+| =#:terminal=       | string  | unset   | the terminal an SSH row runs in                              |
+| =#:prefixes=       | alist   | unset   | mode-to-prefix overrides; =""= disables one                  |
+| =#:palette=        | symbol  | unset   | a named palette; expands to four colours                     |
 
-The keys are the fields of =LauncherStyle= and =LauncherSettings=
-(=src/style.rs=), the two types the snapshot decoder produces, so a settings file
-and a shell's snapshot describe the same card. A key is spelled the way Scheme
-spells it, with dashes: =#:font-size= is =LauncherStyle::font_size= and the
-snapshot's =font_size=. =#:default-mode= is the one value that is not part of the
-style -- it is the mode the card opens with when nothing else named one.
+=#:palette= is the one key that belongs to the language rather than to a Rust
+field: it expands to =#:foreground=, =#:background=, =#:accent= and
+=#:border-color= before the call is read, and those keys win over it wherever
+they sit in the call. The rest are the fields of =LauncherStyle= and
+=LauncherSettings= (=src/style.rs=), and the snapshot decoder reads the same
+names, so a settings file and a shell's snapshot describe the same card.
+=#:default-mode= is the one value that is not part of the style.
+
+*** Calls compose
+
+Each =(hittir! ...)= sets the keys it names and leaves every other key as the
+previous call left it; the first call starts from the defaults above. That is
+what makes a shared fragment, a palette and a machine-specific override three
+short lines instead of one call that has to repeat everything:
+
+#+begin_src scheme
+(hittir! #:width 700)                        ; the base
+(hittir! #:palette 'catppuccin-mocha)        ; the look
+(hittir! #:height 560 #:margin 48)           ; this machine
+#+end_src
+
+A reload starts from the defaults again, so deleting a key from the file gives
+you its default back rather than the value from the save before.
+
+*** Palettes
+
+=#:palette= takes one of eight names: =nord=, =gruvbox-dark=,
+=catppuccin-mocha=, =tokyo-night=, =rose-pine=, =dracula=,
+=solarized-dark=, =solarized-light=. Each sets the foreground, background,
+accent and border; radius, material, geometry and behaviour stay yours.
+
+=(hittir-palette 'nord)= returns the same four as a keyword list, for a file
+that wants to apply it to more than one call:
+
+#+begin_src scheme
+(apply hittir! (append (hittir-palette 'nord) (list #:radius 22)))
+#+end_src
+
+An unknown palette is a finding, not an error: the rest of the file still
+loads.
+
+*** Includes
+
+=(hittir-include "fragment.scm")= evaluates every form of another file in the
+module that asked for it. A relative path is resolved against the *including
+file's* directory, not the directory =hittir= was started in, so a settings
+file and its fragments can live together. Includes nest, a fragment may call
+=hittir!= or define procedures, and a file that would include itself --
+directly or through two files -- raises instead of looping:
+
+#+begin_src text
+hittir: could not read /home/joe/.config/hittir/settings.scm:
+        Scheme raised an exception: (misc-error ... "hittir-include: this file is already being read" ...)
+#+end_src
+
+A missing fragment is an error too: an include is a file the launcher cannot
+draw without, unlike an unknown key, which it can.
 
 *** What the launcher does with them
 
@@ -651,6 +726,19 @@ style -- it is the mode the card opens with when nothing else named one.
   the font family become CSS rules on =window#hittir-launcher .hittir=, and the
   accent becomes the focused row's border (=LauncherStyle::card_css=). Write
   =#:css= if you would rather hand over a sheet of your own.
+- *Placement.* =#:anchor= hangs the card from the top edge, centres it, or
+  raises it above the bottom edge; =#:margin= is the gap from the anchored edge
+  and is ignored by ='center=. The card stays horizontally centred.
+- *Result limits.* =#:result-limit= bounds a typed query, =#:app-limit= bounds
+  the list before anyone types. Both are clamped rather than refused, and a
+  value outside its range is reported by the checker.
+- *Prefixes.* =#:prefixes= names only the modes it changes; every other mode
+  keeps its built-in key, and an empty string disables one. The hint bar is
+  rebuilt from the map, so it cannot advertise a key the card no longer reads.
+- *The web base and the terminal.* =#:web-search= replaces =$WHELK_WEB_SEARCH=
+  for the =?= mode, and =#:terminal= replaces =$TERMINAL= for SSH rows. The
+  settings file wins because it is this program's own; the environment is the
+  session's.
 - =#:blur=, =#:shine=, =#:reflection= and =#:flare= are *material values a
   compositor draws behind the card*. They are carried, not invented into
   declarations this program cannot keep.
@@ -659,27 +747,59 @@ style -- it is the mode the card opens with when nothing else named one.
   corner radius never drops below 16 px. A launcher overlay is a card; a square
   one reads as a broken window.
 
-*** A save is noticed
+*** Findings, and =--check-config=
 
-The settings file is watched with Gio, so an edit is read and painted while the
-process stays resident. The card takes the new geometry and stylesheet at once,
-and the rows pick up a new icon size or font scale on their next repaint --
-a reload is not a reason to throw away the query you are half-way through
-typing.
+A settings file is forgiving on purpose: a key this version does not know is
+ignored, and a value it cannot use falls back to the default, because the
+launcher re-reads the file on every save and must not vanish over one typo.
+Silence, though, is a bad teacher. The checker is the other half:
 
-A settings file that raises is reported, and the launcher keeps the card it
-already had: the save that fixes it is the next event.
+#+begin_src sh
+hittir --check-config --config ~/.config/hittir/settings.scm
+#+end_src
 
-*** A key this program does not know
+#+begin_src text
+warning: #:widht is not a setting this version reads; it is ignored
+warning: #:result-limit 900 is outside 1..500; it is drawn as 500
+hittir: 2 finding(s) in /home/joe/.config/hittir/settings.scm
+#+end_src
 
-Every key is optional, =#f= means "unset", and a key this version does not know
-is *ignored rather than refused*, because a newer settings file should still load
-on an older launcher. What it also means is that a typo is silent: if a colour
-did not take, run =hittir --print-style= and look at the value it resolved.
+The exit status is =1= when there is at least one finding, so a script -- or a
+pre-commit hook over a dotfiles repository -- can gate on it. A clean file
+answers:
+
+#+begin_src text
+ok: /home/joe/.config/hittir/settings.scm has no findings
+#+end_src
+
+The findings are: an unknown key, a key with no value, a value of the wrong
+type, a value that is drawn differently from what was asked (a clamp), an
+unknown anchor, mode or palette, two modes sharing a prefix, and a prefix
+value that is not text. A missing include is not on this list: it is an error
+that stops the read, because half a settings file is worse than a reported one
+(see [[*Includes][Includes]]). A resident launcher prints the same findings to standard
+error after a save, so a typo is visible even without running the checker.
+
+*** A starter file
+
+=hittir --dump-default-config= prints a complete, commented settings file with
+every key at its default. It needs neither a display nor Guile; it is the
+fastest way to start a file, and it reads back as the defaults:
+
+#+begin_src sh
+hittir --dump-default-config > ~/.config/hittir/settings.scm
+hittir --check-config
+#+end_src
 
 *** Check a file without a display
 
-=--print-style= is the settings path made checkable:
+=--print-style= prints the values the launcher resolved without an output, one
+per line: defaults are filled in, and the geometry and limits that are clamped
+when the card is drawn are printed clamped. =#:margin= is the exception -- it is
+an offset measured against whichever output the card opens on, so it prints as
+configured and the surface is fitted to the output when drawn. It needs Guile
+-- it really does evaluate the file -- but never a display, which is what makes
+it safe over SSH:
 
 #+begin_src sh
 hittir --print-style --config ~/.config/hittir/settings.scm
@@ -694,20 +814,40 @@ font-scale: 100
 default-mode: app
 foreground: #e6e8ef
 ...
+anchor: top
+margin: 120
+result-limit: 40
+app-limit: 600
+web-search: -
+terminal: -
+prefixes: -
 #+end_src
 
 A key the file left unset prints as =-=. This mode *fails on purpose* when the
 file cannot be read (a missing file counts as "use the defaults", a broken one
 does not), because this is the mode you check a settings file with.
 
+*** A save is noticed
+
+The settings file is watched with Gio, so an edit is read and painted while the
+process stays resident. The card takes the new geometry, stylesheet, placement,
+prefixes and limits at once, and the rows pick up a new icon size or font scale
+on their next repaint -- a reload is not a reason to throw away the query you
+are half-way through typing.
+
+A settings file that raises is reported, and the launcher keeps the card it
+already had: the save that fixes it is the next event. A file that loads with
+findings is painted, and the findings are printed to standard error.
+
 *** What is not in the settings file (yet)
 
-- *Mode prefixes* are the built-in ones listed above. =LauncherKeys::set_prefix=
-  exists for a host that wants its own map, but the Scheme language does not
-  expose it yet.
 - *Keybindings inside the card* are fixed (see [[*Keyboard][Keyboard]]); the binding that
   opens the card belongs to your compositor.
+- *Matching modes* -- regex, prefix, exact, case sensitivity -- are not
+  exposed: one scorer, the one described above.
+- *Per-mode themes*: one card, one palette.
 - *The file search root and depth* are =$HOME= and 6.
+- *The output to paint on* is the compositor's focused one.
 
 ** Clipboard
 

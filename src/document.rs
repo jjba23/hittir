@@ -19,7 +19,7 @@
 use std::path::Path;
 
 use crate::json::Json;
-use crate::style::{LauncherSettings, LauncherStyle};
+use crate::style::{CardAnchor, LauncherSettings, LauncherStyle};
 
 /// The snapshot version this program reads.  A document that names another one
 /// is refused, with the number in the message.
@@ -131,6 +131,26 @@ fn decode_style(value: &Json) -> LauncherStyle {
         font_size: text(value, "font_size"),
         icon_font: text(value, "icon_font"),
         css: text(value, "css"),
+        anchor: value
+            .get("anchor")
+            .and_then(Json::as_str)
+            .and_then(CardAnchor::parse)
+            .unwrap_or(fallback.anchor),
+        margin: integer(value, "margin", fallback.margin),
+        result_limit: integer(value, "result_limit", fallback.result_limit),
+        app_limit: integer(value, "app_limit", fallback.app_limit),
+        web_search: text(value, "web_search").filter(|base| crate::style::valid_search_base(base)),
+        terminal: text(value, "terminal"),
+        prefixes: value.get("prefixes").and_then(Json::object).map(|entries| {
+            entries
+                .iter()
+                .filter_map(|(mode, prefix)| {
+                    prefix
+                        .as_str()
+                        .map(|prefix| (mode.clone(), prefix.to_owned()))
+                })
+                .collect()
+        }),
         settings: value
             .get("settings")
             .filter(|settings| settings.object().is_some())

@@ -9,6 +9,7 @@
 use hittir::calc::{eval, format};
 use hittir::fuzzy::{best, score};
 use hittir::launcher;
+use hittir::style::CardAnchor;
 
 fn near(left: f64, right: f64) -> bool {
     (left - right).abs() < 0.01
@@ -128,13 +129,19 @@ fn appearance_bounds() {
     assert_eq!(launcher::clamp_font_scale(20), 75);
     assert_eq!(launcher::clamp_font_scale(125), 125);
     assert_eq!(launcher::clamp_font_scale(500), 200);
+    assert_eq!(launcher::clamp_result_limit(0), 1);
+    assert_eq!(launcher::clamp_result_limit(25), 25);
+    assert_eq!(launcher::clamp_result_limit(9000), 500);
+    assert_eq!(launcher::clamp_app_limit(0), 1);
+    assert_eq!(launcher::clamp_app_limit(600), 600);
+    assert_eq!(launcher::clamp_app_limit(9000), 5000);
 }
 
 #[test]
 fn the_launcher_surface_is_the_card_not_the_output() {
     // A 1880x1253 output with the default 660x640 card: the surface is exactly
     // the card, centred, with its top at 120 and nothing around it.
-    let placement = launcher::surface_placement(1880, 1253, 660, 640, 120);
+    let placement = launcher::surface_placement(1880, 1253, 660, 640, CardAnchor::Top, 120);
 
     assert_eq!(placement.width, 660);
     assert_eq!(placement.height, 640);
@@ -153,7 +160,7 @@ fn the_launcher_surface_is_the_card_not_the_output() {
 fn the_launcher_surface_fits_a_small_output() {
     // The card is clamped to the launcher's own bounds, so a small output is
     // the case where the surface has to give way instead.
-    let placement = launcher::surface_placement(320, 240, 1600, 1200, 120);
+    let placement = launcher::surface_placement(320, 240, 1600, 1200, CardAnchor::Top, 120);
 
     assert!(placement.width <= 320);
     assert!(placement.height <= 240);
@@ -174,9 +181,38 @@ fn the_launcher_surface_fits_a_small_output() {
 fn the_card_keeps_its_place_when_the_output_is_short() {
     // A card taller than the room under the top edge is pushed up, never off
     // the output: 120 would hang its bottom 40px past the edge, so it sits 40.
-    let placement = launcher::surface_placement(1280, 720, 720, 680, 120);
+    let placement = launcher::surface_placement(1280, 720, 720, 680, CardAnchor::Top, 120);
 
     assert_eq!(placement.top, 40);
     assert_eq!(placement.height, 680);
     assert!(placement.top + placement.height <= 720);
+}
+
+#[test]
+fn the_anchor_places_the_card_and_the_margin_measures_from_the_edge() {
+    // Top: the margin is the gap under the output's top edge.
+    let top = launcher::surface_placement(1920, 1080, 660, 640, CardAnchor::Top, 80);
+
+    assert_eq!(top.top, 80);
+
+    // Center: the card is centred and the margin has no say.
+    let centered = launcher::surface_placement(1920, 1080, 660, 640, CardAnchor::Center, 200);
+
+    assert_eq!(centered.top, (1080 - 640) / 2);
+
+    // Bottom: the margin is the gap above the output's bottom edge.
+    let bottom = launcher::surface_placement(1920, 1080, 660, 640, CardAnchor::Bottom, 48);
+
+    assert_eq!(bottom.top, 1080 - 640 - 48);
+    assert_eq!(bottom.top + bottom.height, 1080 - 48);
+
+    // Every anchor still centres the card horizontally and keeps it on the
+    // output when the margin would put it past the edge.
+    for anchor in [CardAnchor::Top, CardAnchor::Center, CardAnchor::Bottom] {
+        let placement = launcher::surface_placement(1280, 720, 660, 640, anchor, 400);
+
+        assert_eq!(placement.left, (1280 - 660) / 2);
+        assert!(placement.top >= 0);
+        assert!(placement.top + placement.height <= 720);
+    }
 }

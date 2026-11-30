@@ -113,7 +113,12 @@ install -Dm755 "$binary" "$root/bin/hittir"
 install -d "$root/share/guile/site/3.0"
 cp -R "$PWD/scheme/hittir" "$root/share/guile/site/3.0/hittir"
 install -Dm644 "$PWD/README.org" "$root/share/doc/hittir/README.org"
+# README.org links the banner, the badges and the comparison; install them
+# beside it so the documentation is not a set of dead relative links.
+cp -R "$PWD/docs" "$root/share/doc/hittir/docs"
+cp -R "$PWD/badges" "$root/share/doc/hittir/badges"
 install -Dm644 "$PWD/LICENSE" "$root/share/licenses/hittir/LICENSE"
 
 printf 'installed hittir to %s\n' "$root/bin/hittir"
 printf 'installed (hittir config) to %s\n' "$root/share/guile/site/3.0/hittir"
+printf 'installed documentation to %s\n' "$root/share/doc/hittir"

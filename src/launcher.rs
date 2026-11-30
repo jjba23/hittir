@@ -8,8 +8,8 @@
 //!
 //! They live here rather than in the widgets so they can be tested without a
 //! display: the scroll value that brings a selected row into view, whether a
-//! click landed outside the card, and the bounds of the window, icon and font
-//! zoom.
+//! click landed outside the card, where the card hangs on the output, and the
+//! bounds of the window, icon and font zoom.
 
 /// The scroll value that brings a selected row into view.
 ///
@@ -59,6 +59,55 @@ pub fn clamp_font_scale(percent: i32) -> i32 {
     percent.clamp(75, 200)
 }
 
+/// A typed query asks for a short ranked list; an empty one browses.  Neither
+/// number can be zero, and a launcher that ranks ten thousand rows per keystroke
+/// is not a launcher.
+pub fn clamp_result_limit(limit: i32) -> i32 {
+    limit.clamp(1, 500)
+}
+
+pub fn clamp_app_limit(limit: i32) -> i32 {
+    limit.clamp(1, 5000)
+}
+
+/// Where on the output the card sits.
+///
+/// The anchor belongs with the placement arithmetic below, and keeping it here
+/// lets `style` depend on `launcher` for the clamps without `launcher` depending
+/// on the palette in return.  `style` re-exports it, because a settings file
+/// reads it through `LauncherStyle`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CardAnchor {
+    /// Hung below the output's top edge by `LauncherStyle::margin`.
+    #[default]
+    Top,
+    /// Centred on the output, whatever the margin says.
+    Center,
+    /// Raised above the output's bottom edge by `LauncherStyle::margin`.
+    Bottom,
+}
+
+impl CardAnchor {
+    /// The anchor a settings file names.  `centre` is accepted beside
+    /// `center`, because both spellings are in use and neither is wrong.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "top" => Some(Self::Top),
+            "center" | "centre" => Some(Self::Center),
+            "bottom" => Some(Self::Bottom),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Top => "top",
+            Self::Center => "center",
+            Self::Bottom => "bottom",
+        }
+    }
+}
+
 /// Where the launcher's layer surface goes, in output-relative logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SurfacePlacement {
@@ -76,20 +125,28 @@ pub struct SurfacePlacement {
 /// surface with shadow room around the card has the same problem one size
 /// smaller -- the blur covers the card plus a transparent margin, which reads
 /// as a halo of blurred desktop around it.  The card is therefore centred
-/// horizontally and hung `top` below the output's top edge through layer-shell
-/// margins, with nothing around it.
+/// horizontally and placed by [`CardAnchor`], with nothing around it: `top`
+/// hangs it `margin` below the output's top edge, `bottom` raises it `margin`
+/// above the bottom edge, and `center` ignores the margin.
 pub fn surface_placement(
     output_width: i32,
     output_height: i32,
     card_width: i32,
     card_height: i32,
-    top: i32,
+    anchor: CardAnchor,
+    margin: i32,
 ) -> SurfacePlacement {
     let output_width = output_width.max(1);
     let output_height = output_height.max(1);
     let width = card_width.max(1).min(output_width);
     let height = card_height.max(1).min(output_height);
     let left = ((output_width - width) / 2).max(0);
+    let margin = margin.max(0);
+    let top = match anchor {
+        CardAnchor::Top => margin,
+        CardAnchor::Center => (output_height - height) / 2,
+        CardAnchor::Bottom => output_height - height - margin,
+    };
     let top = top.clamp(0, (output_height - height).max(0));
 
     SurfacePlacement {

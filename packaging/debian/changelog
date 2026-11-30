@@ -1,3 +1,11 @@
+hittir (0.7.0-1) unstable; urgency=medium
+
+  * New upstream release: the settings language composes, includes fragments,
+    carries eight palettes, places the card, configures the prefix map and
+    reports its findings with --check-config.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 30 Nov 2026 14:00:00 +0100
+
 hittir (0.6.4-1) unstable; urgency=medium
 
   * New upstream release: every badge in badges/ is the crystal-glass set of

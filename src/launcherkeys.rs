@@ -81,6 +81,28 @@ impl LauncherKeys {
         }
     }
 
+    /// Replaces the prefix map with the entries a settings file named.
+    ///
+    /// `None` keeps the built-in map.  A map that is present names only the
+    /// modes it changes, so an omitted mode keeps its built-in prefix and an
+    /// empty string disables one; the mode the launcher opens with is kept.
+    pub fn apply_prefixes(&mut self, prefixes: Option<&[(String, String)]>) {
+        let default = self.default_mode.clone();
+
+        self.prefixes = DEFAULT_PREFIXES
+            .iter()
+            .map(|prefix| (*prefix).to_owned())
+            .collect();
+
+        if let Some(prefixes) = prefixes {
+            for (mode, prefix) in prefixes {
+                self.set_prefix(mode, prefix);
+            }
+        }
+
+        self.default_mode = default;
+    }
+
     /// Replaces the prefix for `mode`; an empty string disables it.  A prefix
     /// may be longer than one character, and the longer match wins.
     pub fn set_prefix(&mut self, mode: &str, prefix: &str) {

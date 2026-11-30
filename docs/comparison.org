@@ -1,0 +1,310 @@
+#+title: How hittir compares
+#+subtitle: rofi, fuzzel, wofi, anyrun, tofi and walker, against a launcher configured in Scheme
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+options: toc:2 num:nil
+#+startup: overview
+
+This page answers two questions about hittir and the launchers people usually
+weigh it against -- [[https://github.com/davatorium/rofi][rofi]],
+[[https://codeberg.org/dnkl/fuzzel][fuzzel]],
+[[https://hg.sr.ht/~scoopta/wofi][wofi]],
+[[https://github.com/anyrun-org/anyrun][anyrun]],
+[[https://github.com/philj56/tofi][tofi]] and
+[[https://github.com/abenz1267/walker][walker]]:
+
+1. *What can each launcher do?* -- the feature matrix.
+2. *What can each configuration language say?* -- the part this project cares
+   about most, because hittir's whole reason for existing is that its settings
+   are a Scheme program, not a list of options.
+
+The short answer is that hittir is not trying to win the matrix. rofi has more
+matching modes and a plugin ABI; fuzzel starts faster and speaks dmenu; anyrun
+has a plugin ecosystem; walker has a provider platform. hittir's bet is the
+other axis: one program, ten built-in modes, and a configuration language with
+composition, includes, palettes, findings and a checker -- all evaluated inside
+the launcher, with no shell, socket or second process in the loop.
+
+The details below are from each project's documentation as of late 2026. They
+change; when a claim matters to you, follow the link in [[*Sources][Sources]] and
+check the current manual.
+
+* The feature matrix
+
+✓ = supported and documented, ~ = partial or only through another component,
+— = not offered by that project as documented.
+
+| Feature                    | hittir | rofi | fuzzel | wofi | anyrun | tofi | walker |
+|----------------------------+--------+------+--------+------+--------+------+--------|
+| Wayland layer shell        | ✓      | ✓    | ✓      | ✓    | ✓      | ✓    | ✓      |
+| X11                        | —      | ✓    | —      | —    | —      | —    | —      |
+| Configuration format       | Scheme | rasi | INI    | INI  | RON    | INI  | TOML   |
+| Theming format             | CSS    | rasi | INI    | CSS  | CSS    | INI  | CSS    |
+| Config includes            | ✓      | ✓    | ✓      | —    | —      | ✓    | —      |
+| Expressions / variables    | ✓      | ~    | —      | —    | —      | —    | —      |
+| Live config reload         | ✓      | —    | —      | —    | —      | —    | —      |
+| Config checker command     | ✓      | ~    | —      | —    | —      | —    | —      |
+| Config dump / starter file | ✓      | ✓    | ~      | —    | ~      | —    | ~      |
+| dmenu mode                 | —      | ✓    | ✓      | ✓    | ~      | ✓    | —      |
+| Script / custom rows       | ~      | ✓    | —      | —    | ✓      | —    | ✓      |
+| Plugin ABI                 | —      | ✓    | —      | —    | ✓      | —    | ~      |
+| Application icons          | ✓      | ✓    | ✓      | ✓    | ✓      | —    | ✓      |
+| Image previews             | ~      | ~    | ✓      | ✓    | ~      | —    | ~      |
+| Matching algorithms        | 1      | 5    | 3      | 4    | plugin | 3    | 1      |
+| Placement                  | 3      | theme| 9      | ✓    | x/y    | 9    | ✓      |
+| Window switching           | ~      | ✓    | —      | ✓    | ~      | —    | ~      |
+| Clipboard history          | ✓      | ~    | —      | —    | ~      | —    | ~      |
+| Calculator                 | ✓      | ~    | —      | —    | ✓      | —    | ~      |
+| Web search                 | ✓      | ~    | —      | —    | ✓      | —    | ✓      |
+| SSH hosts                  | ✓      | ✓    | —      | ✓    | ~      | —    | ~      |
+| Session / power menu       | ✓      | ~    | —      | —    | ✓      | —    | ~      |
+| No daemon or socket        | ✓      | ✓    | ✓      | ✓    | ✓      | ✓    | ~      |
+
+Notes on the ~ entries, because a matrix without them would lie:
+
+- *rofi's expressions* are not a programming language: a rasi file has
+  `@{property}` references, `calc()` arithmetic, `inherit`, and `@media`
+  blocks that switch on output size or `DMENU` mode. That is a lot for a theme
+  language, and it is not a `lambda`.
+- *rofi's checker* is its parser: syntax errors are shown in a popup and can be
+  logged with `G_MESSAGES_DEBUG=Parser`, and `-dump-config` / `-dump-theme`
+  print what was loaded. There is no command that reads a file, lists every
+  unknown key, and answers an exit status; hittir's `--check-config` does.
+- *anyrun's dmenu* is the `stdin` plugin rather than a built-in flag; its
+  icons, images and matching come from whichever plugins are loaded.
+- *Starter files*: rofi has `-dump-config` and `-dump-theme`; hittir has
+  `--dump-default-config`; fuzzel installs an example `fuzzel.ini`, anyrun ships
+  `examples/config.ron` and walker's documentation has a reference
+  `config.toml`, but those are not commands that print a file.
+- *walker's plugin row* is a provider protocol with a separate service, not a
+  shared object loaded into the launcher, which is why it is ~ rather than ✓.
+- *walker's include cell* is — because its configuration page does not document
+  an include directive; this is an absence of evidence, not a measurement.
+- *Image previews* mean pictures in the result list. hittir paints clipboard
+  image previews and application icons; fuzzel and wofi have a documented
+  large-image mode; rofi shows icons and understands the `\0icon\x1f` dmenu
+  protocol; walker and anyrun show provider-supplied images.
+- *Clipboard history* is not a mode in rofi, anyrun, tofi or walker; those
+  projects reach it through a script or plugin, or not at all. hittir delegates
+  the history itself to [[https://github.com/sentriz/cliphist][cliphist]] and
+  paints it as a first-class mode.
+- *Matching algorithms*: rofi documents normal, regex, glob, fuzzy and prefix,
+  plus `levenshtein` and `fzf` sorting; fuzzel documents exact, fzf and fuzzy;
+  wofi documents contains, strict-contains, multi-contains and fuzzy; tofi
+  documents normal, prefix and fuzzy. hittir has one scorer, deliberately: a
+  word start beats a word boundary beats the middle of a word. There is no
+  switch.
+- *walker* is a provider platform with a separately configured service in
+  current releases. Its matrix entries above describe the platform, not one
+  process.
+- *Window switching* depends on the compositor. hittir reads
+  `niri msg -j windows`; rofi's window mode is EWMH; wofi has a window mode;
+  anyrun and walker do it through plugins/providers.
+
+* The configuration languages, one by one
+
+** hittir: Scheme, evaluated in-process
+
+#+begin_src scheme
+(use-modules (hittir config))
+
+;; A palette is four colours in one word, and the keys beside it win.
+(hittir! #:palette 'nord #:width 700 #:anchor 'bottom #:margin 64)
+
+;; Calls compose: this one changes the prefix map and the terminal, and
+;; leaves the palette, the width and the placement alone.
+(hittir! #:prefixes '((window . "~") (run . "")) #:terminal "foot")
+
+;; A fragment, resolved against this file's directory.
+(hittir-include "work.scm")
+#+end_src
+
+The language is GNU Guile Scheme, evaluated by libguile inside the launcher's
+own process. `hittir!` merges its keys into the card described so far; a
+fragment can set one key without undoing the rest. `hittir-palette`,
+`hittir-include`, `hittir-diagnostics` and `hittir-reset!` are the rest of the
+vocabulary, and `--check-config` prints what the file says that this version
+cannot use. Because it is Scheme, a configuration can compute: loop over a
+list of hosts, read an environment variable, select a palette from the
+hostname, share a fragment between two machines.
+
+** rofi: rasi, a small CSS with inheritance
+
+#+begin_src text
+configuration {
+  modi: "window,drun,run,ssh";
+  font: "mono 12";
+  matching: "fuzzy";
+  show-icons: true;
+}
+
+@theme "gruvbox-dark"
+
+window { width: 50%; border-radius: 12px; }
+element selected { background-color: #3c3836; }
+#+end_src
+
+rasi is declarative: element selectors, inheritance, `@import`/`@theme`,
+`@media`, `calc()` and `@{property}` references. Sections with the same name
+merge, the last property wins, and `-theme-str` patches one property from the
+command line. It is by far the most expressive *theme* format in this list,
+and it is still a theme format: there are no user functions, no loops, no
+conditionals beyond a media query.
+
+** fuzzel: INI, fast and flat
+
+#+begin_src ini
+[main]
+font=monospace:size=11
+anchor=bottom
+lines=12
+include=~/.config/fuzzel/local.ini
+
+[colors]
+background=fdf6e3ff
+selection=eee8d5ff
+
+[key-bindings]
+execute=Return KP_Enter
+#+end_src
+
+Fuzzel's INI has sections, `include=` (absolute or `~/`, nested, with its own
+section scope) and key bindings. There is no computation and no theming
+language: colours, border and layout are keys. It is built around a very small
+C footprint (this comparison did not measure startup times, so it is not
+claimed as "fastest"), and dmenu compatibility is a first-class flag rather
+than an add-on.
+
+** wofi: key=value plus GTK CSS
+
+#+begin_src text
+# ~/.config/wofi/config
+width=50%
+height=40%
+matching=fuzzy
+insensitive=true
+allow_images=true
+style=~/.config/wofi/style.css
+#+end_src
+
+wofi's config is flat snake_case key/value pairs, mode options are prefixed
+(`dmenu-parse_action=true`), and the look is a GTK stylesheet plus an optional
+colour list. Pango markup can be enabled. There are no includes or variables;
+the CSS does the presentation, the config does the behaviour.
+
+** anyrun: RON plus GTK CSS, plugins for everything
+
+#+begin_src text
+// ~/.config/anyrun/config.ron
+Config(
+  x: { fraction: 0.5 },
+  y: { fraction: 0.3 },
+  width: { fraction: 0.3 },
+  plugins: [
+    "libapplications.so",
+    "librink.so",
+    "libwebsearch.so",
+  ],
+)
+#+end_src
+
+anyrun is a plugin host: the RON file says where the window is and which
+`.so` files to load, each plugin has its own RON file, and `style.css` is GTK4
+CSS. Its value is the ecosystem -- symbols, unit conversion, translation,
+dictionary, nix-run, a stdin/dmenu plugin -- not the configuration language,
+which is data.
+
+** tofi: INI, dmenu first
+
+#+begin_src ini
+anchor = top
+width = 100%
+height = 320
+matching-algorithm = fuzzy
+include = ~/.config/tofi/colours.ini
+#+end_src
+
+tofi is the smallest launcher here. Its `.ini`/`.cfg` file has `include`
+(resolved against the including file), matching modes, anchors, margins and
+style keys. `tofi` is a dmenu by default; `tofi-run` and `tofi-drun` are
+symlinks that change the list. There is no theming language beyond the keys.
+
+** walker: TOML, providers and a service
+
+#+begin_src toml
+# ~/.config/walker/config.toml
+theme = "default"
+force_keyboard_focus = false
+click_to_close = true
+exact_search_prefix = "'"
+#+end_src
+
+walker's `config.toml` is behaviour; themes and layouts are separate files,
+and providers are configured separately and served by a service in current
+releases. It is closer to a desktop search platform than to a drop-down list.
+
+* What hittir takes from each
+
+This release did not invent its comparisons; it answered them.
+
+| From     | What was taken                                                        |
+|----------+-----------------------------------------------------------------------|
+| rofi     | A starter file a user can dump and edit (`--dump-config` parity), a placement anchor, and `--check-config` as the answer to "why is my file ignored?" |
+| fuzzel   | Per-mode prefixes as configuration data, a search-base override, a terminal override, and explicit result limits |
+| wofi     | A CSS escape hatch that is not a second language, and the idea that the hint bar follows the configured keys |
+| anyrun   | Delegation instead of absorption: menu mode and the companion programs are the plugin points, not an ABI |
+| tofi     | Includes resolved against the including file, with a cycle refused by name |
+| walker   | The reminder that a launcher is a set of providers; hittir's ten modes are its fixed provider list |
+
+hittir 0.7.0 adds: composable `hittir!` calls, eight palettes, `hittir-include`,
+`(hittir-diagnostics)`, `--check-config`, `--dump-default-config`,
+`#:anchor`/`#:margin`, `#:result-limit`/`#:app-limit`, `#:web-search`,
+`#:terminal` and `#:prefixes`.
+
+* Where hittir is deliberately behind
+
+These are real gaps, not modesty. Each is listed with what it would take,
+because a comparison that only lists wins is marketing.
+
+- *dmenu compatibility.* hittir cannot be dropped into `dmenu -l 10` scripts.
+  Adding it means reading newline-separated entries from standard input,
+  painting them in a passthrough mode, printing the selection and exiting.
+  It is a contained feature (a mode, a reader, an exit path) and the most
+  useful item on this list.
+- *Multi-select.* Holding a key to activate several rows is not implemented.
+  It needs a selection model on the list and a different activation contract.
+- *Per-mode themes.* One card, one palette. A `file` mode in a different
+  accent would need per-mode style resolution in the Scheme record and a style
+  switch on mode change.
+- *Matching modes.* One scorer, no regex, prefix or exact switch, and no case
+  sensitivity option. Exposing the existing scorer's knobs would mean a
+  `LauncherMatching` record and a second comparison path in `fuzzy.rs`.
+- *Set the file-search root and depth.* `$HOME` and depth 6 are constants in
+  `filesearch.rs`. A `#:file-root`/`#:file-depth` pair is small, and the
+  `find` walk already takes both as arguments.
+- *Choose the output.* hittir paints on the compositor's focused output.
+  fuzzel's `output=` and rofi's monitor selection are not exposed.
+- *History and learning.* Results are ranked by the query only; fuzzel, tofi
+  and rofi all learn from what you launch. This is a cache and a ranking term,
+  not a language feature.
+- *Password mode.* No hidden-input mode; fuzzel, wofi and tofi have one.
+- *X11 and a plugin ABI.* Both are out of scope. hittir is a Wayland layer
+  client, and its extension point is a program that prints rows (`--menu`),
+  not a shared object loaded into the process. That is the "delegates instead
+  of absorbing" rule, and the cost is paid in features like native translate
+  and dictionary plugins.
+
+* Sources
+
+- rofi: [[https://davatorium.github.io/rofi/current/rofi.1][rofi(1)]], [[https://davatorium.github.io/rofi/current/rofi-theme.5][rofi-theme(5)]], [[https://davatorium.github.io/rofi/current/rofi-dmenu.5][rofi-dmenu(5)]]
+- fuzzel: [[https://man.archlinux.org/man/fuzzel.1.en][fuzzel(1)]], [[https://man.archlinux.org/man/fuzzel.ini.5.en][fuzzel.ini(5)]]
+- wofi: [[https://man.archlinux.org/man/wofi.5.en][wofi(5)]], [[https://man.archlinux.org/man/wofi.7.en][wofi(7)]]
+- anyrun: [[https://github.com/anyrun-org/anyrun][README and plugin list]]
+- tofi: [[https://github.com/philj56/tofi/blob/master/doc/tofi.5.md][tofi(5)]]
+- walker: [[https://walkerlauncher.com/docs/configuration][walker configuration docs]]
+- hittir: [[../README.org][README.org]], [[../scheme/hittir/config.scm][scheme/hittir/config.scm]], `hittir --help`
+
+* License
+
+This document is part of hittir and is distributed under the MIT license, like
+the program. The manuals and projects it describes belong to their authors.

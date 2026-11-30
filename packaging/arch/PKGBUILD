@@ -5,7 +5,7 @@
 
 # Maintainer: Josep Bigorra <jjbigorra@gmail.com>
 pkgname=hittir
-pkgver=0.6.4
+pkgver=0.7.0
 pkgrel=1
 pkgdesc="Searchable launcher for Wayland, written in Rust, GTK4 and GNU Guile Scheme"
 arch=('x86_64' 'aarch64')
