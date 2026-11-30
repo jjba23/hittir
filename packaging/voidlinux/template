@@ -15,7 +15,7 @@
 #
 # Copy this file to void-packages/srcpkgs/hittir/template, then `./xbps-src pkg
 # hittir`.  A template cannot hold the checksum of the archive that would contain
-# it, so this line was pinned with `xgensum -i hittir` after v0.7.0 was tagged;
+# it, so this line was pinned with `xgensum -i hittir` after v0.8.0 was tagged;
 # refresh it the same way when the version changes.
 pkgname=hittir
 version=0.8.0
@@ -30,7 +30,7 @@ license="MIT"
 homepage="https://github.com/jjba23/hittir"
 changelog="https://raw.githubusercontent.com/jjba23/hittir/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=56ca592ecce0a5f87f601a97db071fd58512c6384db2a110f813912490ff0c94
+checksum=34423a1c315309921d54ee4ddc951ce73d953769c36234315714583893a77875
 
 do_install() {
 	# scripts/install.sh stages the binary, the (hittir config) settings
