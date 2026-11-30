@@ -15,10 +15,10 @@
 #
 # Copy this file to void-packages/srcpkgs/hittir/template, then `./xbps-src pkg
 # hittir`.  A template cannot hold the checksum of the archive that would contain
-# it, so this line was pinned with `xgensum -i hittir` after v0.8.1 was tagged;
+# it, so this line was pinned with `xgensum -i hittir` after v0.8.2 was tagged;
 # refresh it the same way when the version changes.
 pkgname=hittir
-version=0.8.1
+version=0.8.2
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"

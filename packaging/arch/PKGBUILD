@@ -5,7 +5,7 @@
 
 # Maintainer: Josep Bigorra <jjbigorra@gmail.com>
 pkgname=hittir
-pkgver=0.8.1
+pkgver=0.8.2
 pkgrel=1
 pkgdesc="Searchable launcher for Wayland, written in Rust, GTK4 and GNU Guile Scheme"
 arch=('x86_64' 'aarch64')
@@ -39,7 +39,7 @@ optdepends=(
 
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 # A tarball cannot carry the checksum of itself.  This line was pinned from
-# the v0.8.1 tag archive with `updpkgsums' after the tag was pushed; when the
+# the v0.8.2 tag archive with `updpkgsums' after the tag was pushed; when the
 # version changes, run it again in this directory and commit what it writes.
 sha256sums=('dbe341cdee3fed6a2dfe48433eb7ac332fd624a9458be1f1a21a6e30ce3710a0')
 
