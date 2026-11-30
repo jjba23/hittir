@@ -88,6 +88,15 @@ impl Settings {
     pub fn open() -> Result<Self, String> {
         let guile = Guile::init(&scheme_paths()).map_err(|error| describe("start", error))?;
 
+        // The settings module is loaded once per process.  Auto-compilation
+        // would write a cache under the user's home and print a compiler note
+        // to stderr on a cold cache -- the one stream a launcher's CLI answers
+        // must keep clean.  The variable belongs to this Guile runtime, so a
+        // host's own Guile process is not changed.
+        guile
+            .eval("(set! %load-should-auto-compile #f)")
+            .map_err(|error| describe("disable auto-compilation", error))?;
+
         Ok(Self { guile })
     }
 

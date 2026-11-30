@@ -9,6 +9,16 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 *[Unreleased]
 
+** v0.8.1 (2026-11-30)
+
+*** Fixed
+
+- A cold Guile cache no longer prints the auto-compilation note to standard
+  error. The settings module is read interpreted in this process, so a first
+  run writes no cache and leaves the CLI's error stream clean. The CLI test
+  that checks a dumped starter file now runs with a fresh `XDG_CACHE_HOME` and
+  compilation requested, which is the state a new installation is in.
+
 ** v0.8.0 (2026-11-30)
 
 *** Library

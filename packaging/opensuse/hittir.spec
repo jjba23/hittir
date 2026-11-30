@@ -16,7 +16,7 @@
 #
 
 Name:           hittir
-Version:        0.8.0
+Version:        0.8.1
 Release:        0
 Summary:        Searchable launcher for Wayland, written in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -93,6 +93,9 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/hittir
 
 %changelog
+* Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.8.1
+- New upstream release: a cold Guile cache no longer writes compiler notes to
+  stderr on first use
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.8.0
 - New upstream release: one settings schema, measured card placement and a
   split Appearance/Behaviour library API

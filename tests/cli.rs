@@ -61,7 +61,19 @@ fn the_starter_file_reads_back_clean() {
     }
 
     let path = write(directory.path(), &source);
-    let checked = hittir(&["--check-config", "--config", path.to_str().unwrap()]);
+    // A cold cache is the state a new installation is in.  Ask for compilation
+    // explicitly so the assertion on stderr below covers the compiler note as
+    // well as the launcher's own output.
+    let checked = Command::new(env!("CARGO_BIN_EXE_hittir"))
+        .env("XDG_CACHE_HOME", directory.path().join("cache"))
+        .env("GUILE_AUTO_COMPILE", "1")
+        .args([
+            "--check-config",
+            "--config",
+            path.to_str().expect("a UTF-8 settings path"),
+        ])
+        .output()
+        .expect("the hittir binary runs");
 
     assert!(checked.status.success(), "{}", stderr(&checked));
     assert!(stdout(&checked).contains("has no findings"));
