@@ -38,10 +38,10 @@ optdepends=(
 )
 
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-# A tarball cannot carry the checksum of itself: run `updpkgsums' in this
-# directory once the release that ships this PKGBUILD is tagged, and commit what
-# it writes.  SKIP is a placeholder until then, not a policy.
-sha256sums=('b2210efaeeaf8375ac6888d6c85694231c9e0a7932554b5ec57796d0827d5cf3')
+# A tarball cannot carry the checksum of itself.  This line was pinned from
+# the v0.7.0 tag archive with `updpkgsums' after the tag was pushed; when the
+# version changes, run it again in this directory and commit what it writes.
+sha256sums=('56ca592ecce0a5f87f601a97db071fd58512c6384db2a110f813912490ff0c94')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
