@@ -39,9 +39,9 @@ optdepends=(
 
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 # A tarball cannot carry the checksum of itself.  This line was pinned from
-# the v0.8.2 tag archive with `updpkgsums' after the tag was pushed; when the
+# the v0.8.4 tag archive with `updpkgsums' after the tag was pushed; when the
 # version changes, run it again in this directory and commit what it writes.
-sha256sums=('dbe341cdee3fed6a2dfe48433eb7ac332fd624a9458be1f1a21a6e30ce3710a0')
+sha256sums=('b094aa8b30f83b862bf7283167390c245b799be07043a73b023c781d342531e5')
 
 build() {
   cd "$srcdir/$pkgname-$pkgver"
