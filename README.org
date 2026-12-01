@@ -11,16 +11,39 @@
 *One key, one card, everything.* hittir is a searchable launcher for GTK4
 Wayland sessions: applications, windows, PATH commands, files, the web, SSH
 hosts, arithmetic, clipboard history and the session menu -- all in one card
-that you configure in Scheme.
+that you configure in Scheme, with no daemon, socket or plugin API behind it.
 #+end_quote
 
 [[./badges/license-mit.svg]] [[./badges/version-0.8.3.svg]] [[./badges/tests-132-passing.svg]] [[./badges/rust-1.92+.svg]] [[./badges/gtk-4.18+.svg]]
 [[./badges/guile-3.0.svg]] [[./badges/wayland-layer-shell.svg]] [[./badges/guix-package.svg]] [[./badges/nix-package.svg]] [[./badges/prs-welcome.svg]]
 
-(hittir is pronounced something like /ˈhɪt.tɪr/; it is Old Norse for *finder*,
-which is the whole job description. The badges above are honest static badges:
-there is no CI pipeline to point at, just ~132 tests you can run yourself in one
-command -- see [[*Build and test][Build and test]].)
+[[./docs/demo.gif]]
+
+#+begin_quote
+Nine seconds of hittir on a Wayland session: the card opens over whatever you
+were doing, three letters find an application, ~=2^10+24~ answers itself, ~?~
+searches the web, and then a line of Scheme saved into
+=~/.config/hittir/settings.scm= repaints the card *while it is still open* -- the
+same process that reads the file draws what it describes.
+#+end_quote
+
+Welcome. hittir is small on purpose -- one card, one process, one file to
+configure -- and it tries hard to be friendly to install, friendly to read and
+friendly to change. (It is pronounced something like /ˈhɪt.tɪr/; it is Old Norse
+for *finder*, which is the whole job description.)
+
+The badges above are honest static badges: the license, the version, the
+toolchain a build wants, and ~132 tests that run in one command. Those tests also
+run on every pull request, through
+[[https://github.com/jjba23/byggsteg-github][Byggsteg]] -- and you can run them yourself, see
+[[*Build and test][Build and test]].
+
+#+begin_note
+*Where to go next:* [[*Quick start (under a minute)][Quick start]] ·
+[[*Installation][Installation]] · [[*Configuration][Configuration]] ·
+[[file:docs/comparison.org][hittir next to rofi, fuzzel, wofi, anyrun, tofi and walker]] ·
+[[*Troubleshooting][Troubleshooting]] · [[*Contributing][Contributing]]
+#+end_note
 
 ** What is hittir?
 
@@ -35,6 +58,30 @@ that prefers word starts and word boundaries, and configured with a *GNU Guile
 Scheme* file that the launcher evaluates itself. There is no daemon to babysit,
 no socket to reconnect to, no plugin API to learn, and no second process that
 has to be running for the first one to work.
+
+** Who it is for
+
+- *Wayland users with a small compositor.* If you run Niri, Sway, Hyprland,
+  river, Wayfire or anything else that speaks =wlr-layer-shell=, and you want one
+  key that reaches everything, this is that key.
+- *People who would rather write a config than fill one in.* A launcher whose
+  settings file is Scheme can have palettes, shared fragments, includes and a
+  checker, because the language already knows how to do those things.
+- *Anyone who has been burned by a daemon.* hittir is a program. It starts, it
+  draws, it exits; there is no bus to reconnect to and nothing to restart when
+  you change your mind.
+- *Packagers.* Debian and Ubuntu, Arch, Void Linux, openSUSE and Fedora recipes
+  live in [[file:packaging/][packaging/]], Guix and Nix in the root, and most of the
+  interesting code is written to be tested without a display.
+- *People learning Rust, GTK4 or Guile.* The crate is small, the modules have one
+  job each, and the hard parts -- geometry, ranking, the key map, the calculator,
+  the settings decoder -- are already covered by ~132 tests.
+
+It is probably *not* what you want if you are on X11, if you are looking for a
+plugin ecosystem to build a platform on ([[https://github.com/abenz1267/walker][walker]] and
+[[https://github.com/Kirottu/anyrun][anyrun]] are honest answers there), or if you want a shell to own your
+desktop -- hittir was cut out of a shell precisely to stop doing that. The
+[[file:docs/comparison.org][comparison]] is candid about where it is behind.
 
 ** Why it feels different
 
@@ -70,6 +117,54 @@ checker that tells you what a file got wrong.
 feature, including a section on where hittir is deliberately behind.
 
 ** Features
+
+*** At a glance
+
+- *Twelve modes, one entry field.* Applications, Niri windows (focus one, close
+  one), =$PATH= commands, files, the web, SSH hosts, arithmetic, clipboard
+  history, the focused application's menu rows, a menu a command of yours prints,
+  and the session menu. Nine of them are a single prefix away, and any of them
+  can be named before the card opens with =--mode=.
+- *A settings file that is a program.* Scheme, evaluated inside the launcher:
+  one-line palettes, composable calls, includes, and a checker that names what a
+  file got wrong instead of ignoring it.
+- *Live reload.* Save the file and the card repaints -- geometry, palette,
+  placement, prefixes, limits -- without throwing away the query you are half-way
+  through typing.
+- *A surface cut to the card.* Not a fullscreen transparent window, so a
+  compositor blur covers what is drawn, on the keystroke it changes.
+- *Ranking that respects the way people type.* Word starts above word boundaries,
+  word boundaries above mid-word matches, with a debounce rather than work per
+  keystroke.
+- *Nothing fails silently.* A missing =cliphist= is a named empty state; a
+  settings file that cannot be read is reported and drawn around;
+  =--check-config= exits =1= so a dotfiles repository can gate on it.
+- *No daemon, no socket, no hidden state.* =SIGTERM= and =SIGINT= end the process
+  cleanly, and a keybinding never leaves a layer surface behind.
+- *A library as well as a program.* =hittir::Launcher= plus a =LauncherHost= you
+  implement -- that is how =src/main.rs= itself is written (see
+  [[*Using hittir as a library][Using hittir as a library]]).
+- *Packaged where you are.* Guix, Nix, Debian and Ubuntu, Arch, Void Linux,
+  openSUSE and Fedora recipes all live in this repository.
+
+*** The settings language is the point
+
+Most launchers give you a key/value file. hittir gives you a language, which is
+the one thing it does that the rest of the row does not:
+
+#+begin_src scheme
+(use-modules (hittir config))
+
+(hittir! #:palette 'catppuccin-mocha)   ; eight palettes, one word each
+(hittir! #:width 700 #:height 560)      ; calls compose; this one adds two keys
+(hittir-include "work.scm")             ; a fragment beside this file
+#+end_src
+
+Because it is Scheme, a settings file can define a procedure, loop over a list,
+share a palette between machines, or keep the machine-specific bits in a file
+only one machine includes. And because the launcher evaluates it in its own
+process, there is no export step, no generated JSON to keep in step and no
+restart. [[*Configuration][Configuration]] is the whole story.
 
 *** One card, and only the card is drawn
 
@@ -401,13 +496,26 @@ None of those three needs a display, a settings file or a compositor.
 
 ** Quick start (under a minute)
 
-1. *Install it* with whichever line from [[*Installation][Installation]] fits your machine.
+1. *Install it* with whichever line from [[*Installation][Installation]] fits your machine,
+   then check it answers:
 
-2. *Write a settings file.* This is optional -- hittir draws a perfectly good
-   card with its defaults -- but it is the whole point of the program, so:
+   #+begin_src sh
+   hittir --version               # hittir 0.8.3
+   #+end_src
+
+2. *Start a settings file.* This is optional -- hittir draws a perfectly good card
+   with its defaults -- but it is the whole point of the program. The fastest
+   start is the starter file the launcher writes itself:
 
    #+begin_src sh
    mkdir -p ~/.config/hittir
+   hittir --dump-default-config > ~/.config/hittir/settings.scm
+   hittir --check-config          # ok: ... has no findings
+   #+end_src
+
+   Or write the interesting part by hand:
+
+   #+begin_src sh
    $EDITOR ~/.config/hittir/settings.scm
    #+end_src
 
@@ -1112,8 +1220,69 @@ a Wayland session.
 thread-affine: it reads a complete settings file, a file that says nothing, a
 broken one and one with an unknown key, all from one =main= on one thread.
 
-There is no CI pipeline in this repository; the commands above are the contract,
-and =scripts/release.sh verify= runs the formatter, clippy and the tests for you.
+The commands above are the contract, and =scripts/release.sh verify= runs the
+formatter, clippy and the whole suite for you in one go. Every pull request runs
+those same tasks through [[https://github.com/jjba23/byggsteg-github][Byggsteg]], from
+=.github/workflows/pull-request.yml=, so a patch is checked before anyone reads
+it. The badge above is static because a number you can reproduce in one command
+is more honest than a picture of a build; ~132 is what the suite answers today.
+
+** Frequently asked questions
+
+*** Do I have to learn Scheme to use this?
+
+No. hittir draws a perfectly good card with its defaults and never needs a
+settings file to start. When you do want to change something,
+=hittir --dump-default-config > ~/.config/hittir/settings.scm= writes a complete,
+commented file with every key at its default; editing one line of it is enough.
+Scheme is there for the day you want a palette, an include or a key moved to
+another prefix -- not as a toll gate.
+
+*** Do I need GNU Guile installed?
+
+At *build* time, yes: =build.rs= probes =guile-3.0.pc= and libguile is
+*linked* into the binary, so there is no separate Guile process at run time.
+Every recipe in [[file:packaging/][packaging/]] depends on the development package, and the
+resulting binary needs the Guile shared library the way it needs GTK's -- your
+distribution's packaging takes care of that for you.
+
+*** Does it work on X11?
+
+No. hittir is a Wayland program: it needs a compositor that speaks
+=wlr-layer-shell= (Niri, Sway, Hyprland, river, Wayfire...). On an X11 session
+there is no layer surface to be placed on, so there is nothing to fall back to.
+
+*** Do I need Niri?
+
+No. Only the =@= (focus a window) and =!= (close a window) modes call
+=niri msg=; the other ten modes do not care which compositor they are on. Niri
+is simply the compositor this launcher grew up next to, so its window modes got
+written first. (Menu-item mode is the one that needs a *host* rather than a
+compositor, and the =hittir= binary is a host without menus -- it paints its
+named empty state; see [[*Ten ways to search][Ten ways to search]].)
+
+*** Is there anything running in the background?
+
+No daemon, no service, no socket. A keybinding starts the process and it exits
+when the card is dismissed. Started with *no mode at all* it is resident instead
+-- hidden, watching its settings file, so a save repaints the card -- and a
+signal (=SIGTERM=, =SIGINT=) ends it cleanly.
+
+*** Why not just use rofi, fuzzel or walker?
+
+Those are good programs, and [[file:docs/comparison.org][docs/comparison.org]] puts hittir next to all of
+them, language by language and feature by feature, including the places where
+hittir is deliberately behind. The short answer: hittir's bet is that the
+configuration *language* is the feature -- Scheme evaluated in-process, with
+composition, palettes, includes and a checker -- and that a launcher should be a
+program rather than a shell component.
+
+*** How does versioning work?
+
+hittir follows [[https://semver.org][semantic versioning]]. While it is 0.x, a breaking change moves
+the minor version (the library's host trait has done so once), and
+[[./NEWS.org][NEWS.org]] says what each release changed, and what the release was verified
+against.
 
 ** Troubleshooting
 
@@ -1200,8 +1369,18 @@ program name, and the =cliphist= / =wl-clipboard= behaviour.
 
 You are very welcome here -- this is a small project, and small projects are
 made of people who showed up once and stayed. Bug reports, "it does not work on
-my compositor" notes, translations of the documentation, a nicer default palette,
-and patches of every size are all wanted.
+my compositor" notes, a screenshot of the card wearing your palette, translations
+of this README, documentation fixes, and patches of every size are all wanted.
+You do not need to be a Rust programmer to be useful here: a reproducible bug
+report is a contribution, and a palette that looks better than the default one is
+a contribution too.
+
+The short version: open an
+[[https://github.com/jjba23/hittir/issues][issue]] for a bug or a question, send a
+[[https://github.com/jjba23/hittir/pulls][pull request]] or a patch for a change,
+and read [[*What this project is careful about][what this project is careful about]] before a large one.
+No question is too basic -- "the card does not appear on my compositor" is
+exactly the kind of report that makes the next release better.
 
 *** Reporting a bug
 
@@ -1221,6 +1400,9 @@ Please include:
   request are fine.
 - Keep the commit messages in the imperative present ("Make the card take the
   radius it was given"), and say *why* in the body when the why is not obvious.
+- Not sure where a change belongs? [[*Where the code lives][Where the code lives]] names one
+  job per module, and [[*A good first contribution][A good first contribution]] lists the changes this
+  codebase is ready for.
 - Before you send, run the same commands the project runs:
 
   #+begin_src sh
@@ -1228,6 +1410,7 @@ Please include:
   cargo clippy --all-targets -- -D warnings
   cargo test
   scripts/release.sh verify      # all of the above, in one go
+  maak check                     # the same gate, as the repository names it
   #+end_src
 
 - Anything user-visible gets an entry in =NEWS.org=, under the next version,
