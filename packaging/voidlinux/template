@@ -18,7 +18,7 @@
 # it, so this line was pinned with `xgensum -i hittir` after v0.8.2 was tagged;
 # refresh it the same way when the version changes.
 pkgname=hittir
-version=0.8.3
+version=0.8.4
 revision=1
 build_style=cargo
 hostmakedepends="pkg-config"

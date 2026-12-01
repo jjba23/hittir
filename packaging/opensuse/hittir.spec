@@ -16,7 +16,7 @@
 #
 
 Name:           hittir
-Version:        0.8.3
+Version:        0.8.4
 Release:        0
 Summary:        Searchable launcher for Wayland, written in Rust, GTK4 and GNU Guile Scheme
 License:        MIT
@@ -93,6 +93,17 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/hittir
 
 %changelog
+* Tue Dec 01 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.8.4
+- The README is a front door now: it opens with a nine-second GIF of the card at
+  work -- an application found, arithmetic answered, a web query offered, and a
+  saved line of Scheme repainting the card while it is still open -- and then says
+  what hittir is, who it is for, what it does at a glance, and how to get from a
+  fresh install to a bound key in under a minute. A frequently-asked-questions
+  section collects the answers people ask for first (Scheme? Guile? X11? Niri? a
+  daemon?), the settings language is promoted to a feature of its own, the quick
+  start begins with the starter file the launcher writes itself, and the sentence
+  that claimed this repository had no CI pipeline is replaced by what actually
+  happens: every pull request runs the suite through Byggsteg.
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.8.3
 - The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.8.2

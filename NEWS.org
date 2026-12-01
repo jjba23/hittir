@@ -9,6 +9,21 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 *[Unreleased]
 
+** v0.8.4 (2026-12-01)
+
+*** Changed
+
+- The README is a front door now: it opens with a nine-second GIF of the card at
+  work -- an application found, arithmetic answered, a web query offered, and a
+  saved line of Scheme repainting the card while it is still open -- and then says
+  what hittir is, who it is for, what it does at a glance, and how to get from a
+  fresh install to a bound key in under a minute. A frequently-asked-questions
+  section collects the answers people ask for first (Scheme? Guile? X11? Niri? a
+  daemon?), the settings language is promoted to a feature of its own, the quick
+  start begins with the starter file the launcher writes itself, and the sentence
+  that claimed this repository had no CI pipeline is replaced by what actually
+  happens: every pull request runs the suite through Byggsteg.
+
 ** v0.8.3 (2026-11-30)
 
 *** Changed
