@@ -14,7 +14,7 @@ hosts, arithmetic, clipboard history and the session menu -- all in one card
 that you configure in Scheme, with no daemon, socket or plugin API behind it.
 #+end_quote
 
-[[./badges/license-mit.svg]] [[./badges/version-0.8.4.svg]] [[./badges/tests-132-passing.svg]] [[./badges/rust-1.92+.svg]] [[./badges/gtk-4.18+.svg]]
+[[./badges/license-mit.svg]] [[./badges/version-0.8.5.svg]] [[./badges/tests-132-passing.svg]] [[./badges/rust-1.92+.svg]] [[./badges/gtk-4.18+.svg]]
 [[./badges/guile-3.0.svg]] [[./badges/wayland-layer-shell.svg]] [[./badges/guix-package.svg]] [[./badges/nix-package.svg]] [[./badges/prs-welcome.svg]]
 
 [[./docs/demo.gif]]
@@ -340,10 +340,10 @@ sudo apt install build-essential cargo rustc pkg-config libgtk-4-dev \
                  libwayland-dev
 
 ln -s packaging/debian debian
-dpkg-buildpackage -b -uc -us          # -> ../hittir_0.8.4-1_amd64.deb
+dpkg-buildpackage -b -uc -us          # -> ../hittir_0.8.5-1_amd64.deb
 rm debian
 
-sudo apt install ../hittir_0.8.4-1_amd64.deb
+sudo apt install ../hittir_0.8.5-1_amd64.deb
 #+end_src
 
 Two build-time caveats, both about the toolchain rather than about hittir: the
@@ -400,8 +400,8 @@ own source directory:
 #+begin_src sh
 topdir=$(mktemp -d)
 mkdir -p "$topdir/SOURCES"
-git archive --format=tar.gz --prefix=hittir-0.8.4/ \
-    -o "$topdir/SOURCES/hittir-0.8.4.tar.gz" HEAD
+git archive --format=tar.gz --prefix=hittir-0.8.5/ \
+    -o "$topdir/SOURCES/hittir-0.8.5.tar.gz" HEAD
 rpmbuild -bb --define "_topdir $topdir" packaging/opensuse/hittir.spec
 #+end_src
 
@@ -487,7 +487,7 @@ installation at all.
 *** Check that it works
 
 #+begin_src sh
-hittir --version               # hittir 0.8.4
+hittir --version               # hittir 0.8.5
 hittir --help                  # every flag, in one screen
 hittir --print-style           # the settings this launcher resolves
 #+end_src
@@ -500,7 +500,7 @@ None of those three needs a display, a settings file or a compositor.
    then check it answers:
 
    #+begin_src sh
-   hittir --version               # hittir 0.8.4
+   hittir --version               # hittir 0.8.5
    #+end_src
 
 2. *Start a settings file.* This is optional -- hittir draws a perfectly good card

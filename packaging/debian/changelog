@@ -1,3 +1,9 @@
+hittir (0.8.5-1) unstable; urgency=medium
+
+  * Builds against Guix master at ecbebf72; nothing else changed.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Wed, 02 Dec 2026 14:03:18 +0100
+
 hittir (0.8.4-1) unstable; urgency=medium
 
   * The README is a front door now: it opens with a nine-second GIF of the card at
