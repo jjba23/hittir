@@ -1,3 +1,9 @@
+hittir (0.8.6-1) unstable; urgency=medium
+
+  * Pin Guix master, and keep the version badge in the release commit instead of the one after it.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Mon, 07 Dec 2026 17:41:08 +0100
+
 hittir (0.8.5-1) unstable; urgency=medium
 
   * Builds against Guix master at ecbebf72; nothing else changed.

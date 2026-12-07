@@ -9,6 +9,12 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 *[Unreleased]
 
+** v0.8.6 (2026-12-07)
+
+*** Changed
+
+- Pin Guix master, and keep the version badge in the release commit instead of the one after it.
+
 ** v0.8.5 (2026-12-02)
 
 *** Changed
